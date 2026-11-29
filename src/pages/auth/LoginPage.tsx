@@ -21,8 +21,12 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
 const LoginPage = () => {
   const [searchParams] = useSearchParams()
   const oauthErrorCode = searchParams.get('error')
+  // 주소창 값이라 아무 문자열이나 올 수 있음. __proto__ 같은 값이 객체 기본 속성을 꺼내지 않도록
+  // 직접 정의한 코드일 때만 그 문구를 쓰고, 나머지는 기본 문구
   const oauthError = oauthErrorCode
-    ? (OAUTH_ERROR_MESSAGES[oauthErrorCode] ?? OAUTH_ERROR_MESSAGES.OAUTH_FAILED)
+    ? Object.hasOwn(OAUTH_ERROR_MESSAGES, oauthErrorCode)
+      ? OAUTH_ERROR_MESSAGES[oauthErrorCode]
+      : OAUTH_ERROR_MESSAGES.OAUTH_FAILED
     : null
 
   const [serverError, setServerError] = useState<string | null>(null)
@@ -37,7 +41,7 @@ const LoginPage = () => {
     setServerError(null)
     try {
       // 저장만 하면 PublicRoute가 /home 또는 /onboarding으로 이동시킴
-      await saveAuth(await login(values))
+      saveAuth(await login(values))
     } catch (error) {
       // 비밀번호 틀림, 5회 실패 차단(429) 등은 서버 문구를 그대로 보여줌
       setServerError(getApiErrorMessage(error))

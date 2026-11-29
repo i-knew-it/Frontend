@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { matchPath, Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/stores/authStore'
 
 // 로그인한 사용자만 들어올 수 있는 페이지
@@ -12,7 +12,8 @@ const ProtectedRoute = () => {
 
   if (!isLoggedIn) return <Navigate to="/login" replace />
 
-  const isOnboardingPage = pathname === '/onboarding'
+  // 라우터는 /onboarding/, /ONBOARDING도 같은 화면으로 보므로 같은 방식으로 비교
+  const isOnboardingPage = matchPath('/onboarding', pathname) !== null
   if (!onboardingCompleted && !isOnboardingPage) return <Navigate to="/onboarding" replace />
   if (onboardingCompleted && isOnboardingPage) return <Navigate to="/home" replace />
 

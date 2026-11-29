@@ -7,7 +7,9 @@ const email = z
   .trim()
   .min(1, '이메일을 입력해 주세요.')
   .max(255, '이메일은 255자 이하여야 해요.')
-  .pipe(z.email('올바른 이메일 형식이 아니에요.'))
+  // Zod 기본 이메일 규칙은 백엔드(@Email)보다 엄격해서 a!b@ex.com 같은 주소를 막음
+  // 브라우저 기본 이메일 규칙(html5Email)이 백엔드와 가까움
+  .pipe(z.email({ pattern: z.regexes.html5Email, error: '올바른 이메일 형식이 아니에요.' }))
 
 export const loginSchema = z.object({
   email,

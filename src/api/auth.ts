@@ -16,11 +16,8 @@ export interface SignupRequest {
 }
 
 // 내 정보 조회
-// token을 넘기면 저장소에 토큰을 넣기 전에도 그 토큰으로 조회할 수 있음
-export const getMe = async (token?: string): Promise<User> => {
-  const res = await apiClient.get<User>('/users/me', {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-  })
+export const getMe = async (): Promise<User> => {
+  const res = await apiClient.get<User>('/users/me')
   return res.data
 }
 
@@ -34,22 +31,18 @@ export const signup = async (body: SignupRequest): Promise<AuthResponse> => {
   return res.data
 }
 
-// 서버 요청이 실패해도 이 기기에서는 로그아웃 처리
+// 서버에서 Refresh Token을 지운 뒤에만 이 기기에서도 로그아웃 처리
+// (요청이 실패했는데 화면만 로그아웃하면, 쿠키가 살아 있어 새로고침 시 다시 로그인됨)
+// 실패하면 에러를 던지므로 호출하는 쪽에서 안내·재시도를 처리
 export const logout = async (): Promise<void> => {
-  try {
-    await apiClient.post('/auth/logout')
-  } finally {
-    useAuthStore.getState().clearAuth()
-  }
+  await apiClient.post('/auth/logout')
+  useAuthStore.getState().clearAuth()
 }
 
 // 로그인·가입 성공 후 토큰과 사용자 정보를 한 번에 저장
 // (따로 저장하면 토큰만 들어간 순간 라우트 가드가 사용자 정보 없이 이동해버림)
-// 백엔드가 응답 user에 onboardingCompleted를 넣기 전까지는 /users/me로 보충
-export const saveAuth = async ({ accessToken, user }: AuthResponse): Promise<void> => {
-  const fullUser =
-    typeof user.onboardingCompleted === 'boolean' ? user : await getMe(accessToken)
-  useAuthStore.getState().setAuth(accessToken, fullUser)
+export const saveAuth = ({ accessToken, user }: AuthResponse): void => {
+  useAuthStore.getState().setAuth(accessToken, user)
 }
 
 // 로그인 상태 복구 결과

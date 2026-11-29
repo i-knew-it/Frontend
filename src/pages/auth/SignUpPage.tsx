@@ -25,7 +25,7 @@ const SignUpPage = () => {
     setServerError(null)
     try {
       // 가입하면 바로 로그인된 상태. 저장하면 PublicRoute가 /onboarding으로 이동시킴
-      await saveAuth(await signup(values))
+      saveAuth(await signup(values))
     } catch (error) {
       // 이메일 중복은 이메일 입력칸 아래에 보여줌
       if (getApiErrorCode(error) === 'EMAIL_ALREADY_EXISTS') {
