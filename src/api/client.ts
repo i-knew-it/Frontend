@@ -64,6 +64,15 @@ apiClient.interceptors.response.use(
     if (!shouldRefresh) return Promise.reject(error)
 
     original._retried = true
+
+    // 이 요청이 나간 뒤 다른 요청이 이미 재발급을 끝냈다면
+    // 재발급을 또 하지 않고 새 토큰으로 한 번만 재시도
+    const currentToken = useAuthStore.getState().accessToken
+    if (currentToken && original.headers.Authorization !== `Bearer ${currentToken}`) {
+      original.headers.Authorization = `Bearer ${currentToken}`
+      return apiClient(original)
+    }
+
     try {
       const accessToken = await refreshAccessToken()
       original.headers.Authorization = `Bearer ${accessToken}`
