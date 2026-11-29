@@ -1,20 +1,86 @@
-import axios from 'axios'
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { useAuthStore } from '@/stores/authStore'
 
-let accessToken: string | null = null
-
-export const tokenStore = {
-  get: () => accessToken,
-  set: (token: string) => { accessToken = token },
-  clear: () => { accessToken = null },
-}
+const baseURL = import.meta.env.VITE_API_BASE_URL
 
 export const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL,
+  baseURL,
   withCredentials: true, // Refresh Token HttpOnly 쿠키 자동 전송
 })
 
 apiClient.interceptors.request.use((config) => {
-  const token = tokenStore.get()
+  // 컴포넌트 밖이라 훅을 못 쓰므로 getState()로 현재 값을 바로 읽음
+  const token = useAuthStore.getState().accessToken
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
+
+// ─── Access Token 재발급 ───────────────────────────────────────
+
+// 진행 중인 재발급 요청. 있으면 새로 보내지 않고 이 결과를 같이 기다림
+// (백엔드가 Refresh Token을 매번 교체하고, 같은 토큰이 두 번 쓰이면
+//  탈취로 보고 전부 로그아웃시키므로 동시에 두 번 보내면 안 됨)
+let refreshPromise: Promise<string> | null = null
+
+export const refreshAccessToken = (): Promise<string> => {
+  if (!refreshPromise) {
+    // apiClient가 아닌 기본 axios로 보냄
+    // → 재발급이 401이어도 아래 인터셉터가 또 재발급을 시도하지 않음
+    refreshPromise = axios
+      .post<{ accessToken: string }>(`${baseURL}/auth/token/refresh`, null, {
+        withCredentials: true,
+      })
+      .then((res) => {
+        const { accessToken } = res.data
+        useAuthStore.getState().setAccessToken(accessToken)
+        return accessToken
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
+}
+
+// ─── 401 응답 처리 ─────────────────────────────────────────────
+
+// 같은 요청을 두 번 이상 재시도하지 않도록 표시
+interface RetryConfig extends InternalAxiosRequestConfig {
+  _retried?: boolean
+}
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error: AxiosError) => {
+    const original = error.config as RetryConfig | undefined
+
+    const shouldRefresh =
+      error.response?.status === 401 &&
+      original !== undefined &&
+      !original._retried &&
+      // 로그인·가입 등 /auth 요청의 401은 비밀번호 틀림 같은 의미라 재발급 대상 아님
+      !original.url?.startsWith('/auth/')
+
+    if (!shouldRefresh) return Promise.reject(error)
+
+    original._retried = true
+
+    // 이 요청이 나간 뒤 다른 요청이 이미 재발급을 끝냈다면
+    // 재발급을 또 하지 않고 새 토큰으로 한 번만 재시도
+    const currentToken = useAuthStore.getState().accessToken
+    if (currentToken && original.headers.Authorization !== `Bearer ${currentToken}`) {
+      original.headers.Authorization = `Bearer ${currentToken}`
+      return apiClient(original)
+    }
+
+    try {
+      const accessToken = await refreshAccessToken()
+      original.headers.Authorization = `Bearer ${accessToken}`
+      return apiClient(original)
+    } catch {
+      // 재발급 실패 → 로그아웃 상태로. ProtectedRoute가 /login으로 보냄
+      useAuthStore.getState().clearAuth()
+      return Promise.reject(error)
+    }
+  },
+)
