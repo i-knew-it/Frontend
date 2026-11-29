@@ -1,16 +1,39 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { restoreSession } from '@/api/auth'
+import { restoreSession, type RestoreResult } from '@/api/auth'
+import { Button } from '@/components/ui/button'
+
+type Status = 'loading' | 'ready' | 'error'
+
+const toStatus = (result: RestoreResult): Status =>
+  result === 'error' ? 'error' : 'ready'
 
 // 로그인 상태 복구가 끝날 때까지 화면을 그리지 않음
 // (안 기다리면 토큰이 비어 있는 순간 ProtectedRoute가 /login으로 보내버림)
+// 네트워크·서버 오류로 확인하지 못하면 다시 시도 화면을 보여줌
 const AuthInitializer = ({ children }: { children: ReactNode }) => {
-  const [isReady, setIsReady] = useState(false)
+  const [status, setStatus] = useState<Status>('loading')
 
   useEffect(() => {
-    restoreSession().finally(() => setIsReady(true))
+    restoreSession().then((result) => setStatus(toStatus(result)))
   }, [])
 
-  if (!isReady) return null
+  const handleRetry = () => {
+    setStatus('loading')
+    restoreSession().then((result) => setStatus(toStatus(result)))
+  }
+
+  if (status === 'loading') return null
+
+  if (status === 'error') {
+    return (
+      <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-muted-foreground">
+          서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.
+        </p>
+        <Button onClick={handleRetry}>다시 시도</Button>
+      </div>
+    )
+  }
 
   return children
 }
