@@ -1,0 +1,18 @@
+import axios from 'axios'
+
+// 백엔드 에러 응답 형식: { "error": { "code": "...", "message": "..." } }
+interface ApiErrorBody {
+  error?: { code?: string; message?: string }
+}
+
+const DEFAULT_MESSAGE = '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
+
+// 분기용 에러 코드 (예: EMAIL_ALREADY_EXISTS)
+export const getApiErrorCode = (error: unknown): string | undefined =>
+  axios.isAxiosError<ApiErrorBody>(error) ? error.response?.data?.error?.code : undefined
+
+// 화면에 보여줄 문구
+// 서버 message는 한국어라 그대로 쓰고, 없으면(네트워크 오류 등) 기본 문구
+export const getApiErrorMessage = (error: unknown): string =>
+  (axios.isAxiosError<ApiErrorBody>(error) && error.response?.data?.error?.message) ||
+  DEFAULT_MESSAGE
