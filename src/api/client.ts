@@ -1,5 +1,6 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/authStore'
+import { getTokenSubject } from '@/utils/jwt'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL
 
@@ -32,7 +33,16 @@ export const refreshAccessToken = (): Promise<string> => {
       })
       .then((res) => {
         const { accessToken } = res.data
-        useAuthStore.getState().setAccessToken(accessToken)
+        const { user, setAccessToken, clearAuth } = useAuthStore.getState()
+        // Refresh Token 쿠키는 브라우저에 하나뿐이라, 다른 탭에서 다른 계정으로 로그인하면 바뀌어 있음
+        // 그대로 쓰면 지금 사용자로 알고 다른 계정의 토큰으로 요청하게 되므로 로그아웃시킴
+        // (토큰에서 사용자 ID를 못 읽으면 판단하지 않음. 형식 문제로 모두 로그아웃되는 것 방지)
+        const tokenUserId = getTokenSubject(accessToken)
+        if (user && tokenUserId && tokenUserId !== user.id) {
+          clearAuth()
+          throw new Error('다른 계정으로 로그인되어 로그아웃되었어요.')
+        }
+        setAccessToken(accessToken)
         return accessToken
       })
       .finally(() => {
