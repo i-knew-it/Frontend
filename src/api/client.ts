@@ -1,4 +1,4 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import axios, { CanceledError, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/authStore'
 import { getTokenSubject } from '@/utils/jwt'
 
@@ -9,10 +9,26 @@ export const apiClient = axios.create({
   withCredentials: true, // Refresh Token HttpOnly 쿠키 자동 전송
 })
 
+// 요청에 붙여 두는 정보
+interface AuthRequestConfig extends InternalAxiosRequestConfig {
+  // 같은 요청을 두 번 이상 재시도하지 않도록 표시
+  _retried?: boolean
+  // 이 요청을 보낸 사용자. 401로 다시 보낼 때 그 사이 계정이 바뀌었는지 확인하는 기준
+  _userId?: string
+}
+
 apiClient.interceptors.request.use((config) => {
   // 컴포넌트 밖이라 훅을 못 쓰므로 getState()로 현재 값을 바로 읽음
-  const token = useAuthStore.getState().accessToken
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  const { accessToken, user } = useAuthStore.getState()
+  if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`
+  // 처음 보낼 때만 기록 (401 뒤 다시 보낼 때는 처음 보낸 사람을 유지)
+  const authConfig: AuthRequestConfig = config
+  if (!authConfig._retried) {
+    authConfig._userId = user?.id
+  } else if (authConfig._userId !== user?.id) {
+    // 다시 보내기 직전에 계정이 바뀌었다면 보내지 않음 (지금 계정의 토큰으로 이전 사람의 요청이 나가는 것 방지)
+    throw new CanceledError('계정이 바뀌어 요청을 다시 보내지 않았어요.')
+  }
   return config
 })
 
@@ -64,15 +80,10 @@ export const refreshAccessToken = (): Promise<string> => {
 
 // ─── 401 응답 처리 ─────────────────────────────────────────────
 
-// 같은 요청을 두 번 이상 재시도하지 않도록 표시
-interface RetryConfig extends InternalAxiosRequestConfig {
-  _retried?: boolean
-}
-
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const original = error.config as RetryConfig | undefined
+    const original: AuthRequestConfig | undefined = error.config
 
     const shouldRefresh =
       error.response?.status === 401 &&
@@ -83,10 +94,12 @@ apiClient.interceptors.response.use(
 
     if (!shouldRefresh) return Promise.reject(error)
 
-    original._retried = true
+    // 요청을 보낸 뒤 로그아웃·다른 계정 로그인이 있었다면 다시 보내지 않음
+    // (다시 보내면 지금 계정의 토큰으로 이전 사람의 요청이 처리됨. 예: 다른 사람 이름으로 답변 제출)
+    const startUserId = original._userId
+    if (useAuthStore.getState().user?.id !== startUserId) return Promise.reject(error)
 
-    // 재발급이 실패했을 때 로그아웃시킬지 판단하는 기준 (그 사이 계정이 바뀌었으면 건드리지 않음)
-    const startUserId = useAuthStore.getState().user?.id
+    original._retried = true
 
     // 이 요청이 나간 뒤 다른 요청이 이미 재발급을 끝냈다면
     // 재발급을 또 하지 않고 새 토큰으로 한 번만 재시도

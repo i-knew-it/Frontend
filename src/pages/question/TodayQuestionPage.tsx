@@ -25,7 +25,7 @@ const TodayQuestionPage = () => {
           <QuestionMeta conceptTag={question.conceptTag} difficulty={question.difficulty} />
           <h1 className="mt-4 text-xl leading-relaxed font-semibold">{question.content}</h1>
           {/* 질문이 바뀌면(다음 날) 쓰던 답변이 새 질문 아래 남지 않도록 질문 ID로 새로 그림 */}
-          <AnswerForm key={question.id} />
+          <AnswerForm key={question.id} questionId={question.id} />
         </>
       )}
     </main>
