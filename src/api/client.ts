@@ -1,4 +1,4 @@
-import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import axios, { CanceledError, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/stores/authStore'
 import { getTokenSubject } from '@/utils/jwt'
 
@@ -23,7 +23,12 @@ apiClient.interceptors.request.use((config) => {
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`
   // 처음 보낼 때만 기록 (401 뒤 다시 보낼 때는 처음 보낸 사람을 유지)
   const authConfig: AuthRequestConfig = config
-  if (!authConfig._retried) authConfig._userId = user?.id
+  if (!authConfig._retried) {
+    authConfig._userId = user?.id
+  } else if (authConfig._userId !== user?.id) {
+    // 다시 보내기 직전에 계정이 바뀌었다면 보내지 않음 (지금 계정의 토큰으로 이전 사람의 요청이 나가는 것 방지)
+    throw new CanceledError('계정이 바뀌어 요청을 다시 보내지 않았어요.')
+  }
   return config
 })
 
