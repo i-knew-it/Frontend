@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { logout } from '@/api/auth'
 import FormError from '@/components/auth/FormError'
+import StreakCard from '@/components/home/StreakCard'
+import TodayQuestionCard from '@/components/home/TodayQuestionCard'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/authStore'
 import { getApiErrorMessage } from '@/utils/apiError'
@@ -19,13 +21,22 @@ const HomePage = () => {
   }
 
   return (
-    <main className="grid gap-4 p-6">
-      <p>{nickname}님, 안녕하세요.</p>
-      <FormError message={logoutError} />
+    <main className="grid gap-4 px-6 py-8">
+      <header className="mb-2">
+        <p className="text-sm text-muted-foreground">아는 줄 알았어</p>
+        <h1 className="mt-1 text-2xl font-semibold">{nickname}님, 오늘도 한 문제!</h1>
+      </header>
+
+      <TodayQuestionCard />
+      <StreakCard />
+
       {/* 임시: 로그인 흐름 테스트용 로그아웃 버튼 */}
-      <Button variant="outline" className="w-fit" onClick={() => void handleLogout()}>
-        로그아웃
-      </Button>
+      <div className="mt-4 grid gap-2">
+        <FormError message={logoutError} />
+        <Button variant="ghost" className="w-fit text-muted-foreground" onClick={() => void handleLogout()}>
+          로그아웃
+        </Button>
+      </div>
     </main>
   )
 }
