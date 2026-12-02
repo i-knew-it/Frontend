@@ -6,6 +6,7 @@ import FormError from '@/components/auth/FormError'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
+import { useAuthStore } from '@/stores/authStore'
 import type { SubmittedAnswerState } from '@/types/answer'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -21,13 +22,15 @@ interface AnswerFormProps {
 // 쓰는 쪽에서 key={question.id}로 넘겨서, 질문이 바뀌면 입력 내용이 새로 시작되게 함
 const AnswerForm = ({ questionId }: AnswerFormProps) => {
   const navigate = useNavigate()
+  const userId = useAuthStore((state) => state.user?.id)
   const [answer, setAnswer] = useState('')
   const [message, setMessage] = useState<string | null>(null)
 
   const { mutate, isPending } = useMutation({
     mutationFn: submitAnswer,
     onSuccess: ({ answerId }, { content }) => {
-      const state: SubmittedAnswerState = { content }
+      // 사용자 정보가 없으면 내 답변 미리보기 없이 이동 (피드백 화면에서 안 보일 뿐 동작에는 문제없음)
+      const state: SubmittedAnswerState | undefined = userId ? { content, userId } : undefined
       navigate(`/answers/${answerId}`, { state })
     },
     // 10자 미만, 오늘 이미 제출 등은 서버 문구를 그대로 보여줌
@@ -71,6 +74,10 @@ const AnswerForm = ({ questionId }: AnswerFormProps) => {
 
       <div className="sticky bottom-0 -mx-6 grid gap-3 bg-background px-6 pt-4 pb-6">
         <FormError message={message} />
+        {/* 화면 낭독기용 진행 안내 (스피너는 낭독기에서 숨김). 항상 있어야 내용이 바뀔 때 읽어 줌 */}
+        <p role="status" className="sr-only">
+          {isPending ? '답변을 제출하고 있어요.' : ''}
+        </p>
         <Button type="submit" size="lg" className="w-full" disabled={isPending}>
           {isPending ? (
             <>

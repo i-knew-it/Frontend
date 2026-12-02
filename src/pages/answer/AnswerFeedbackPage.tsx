@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router-dom'
 import Spinner from '@/components/common/Spinner'
 import { buttonVariants } from '@/components/ui/button-variants'
+import { useAuthStore } from '@/stores/authStore'
 import type { SubmittedAnswerState } from '@/types/answer'
 import { cn } from 'cn'
 
@@ -11,14 +12,20 @@ import { cn } from 'cn'
 
 // 이전 화면이 넘겨준 값이 정말 내 답변 모양인지 확인 (주소를 직접 입력해 들어오면 없음)
 const isSubmittedAnswer = (state: unknown): state is SubmittedAnswerState =>
-  typeof state === 'object' && state !== null && 'content' in state && typeof state.content === 'string'
+  typeof state === 'object' &&
+  state !== null &&
+  'content' in state &&
+  typeof state.content === 'string' &&
+  'userId' in state &&
+  typeof state.userId === 'string'
 
 const AnswerFeedbackPage = () => {
   const location = useLocation()
+  const userId = useAuthStore((state) => state.user?.id)
   // 제출 화면에서 넘어온 경우에만 있음 (새로고침하면 사라짐)
-  const submitted: SubmittedAnswerState | null = isSubmittedAnswer(location.state)
-    ? location.state
-    : null
+  // 지금 로그인한 사람이 쓴 답변일 때만 보여줌
+  const submitted: SubmittedAnswerState | null =
+    isSubmittedAnswer(location.state) && location.state.userId === userId ? location.state : null
 
   return (
     <main className="flex min-h-svh flex-col px-6 pt-6 pb-6">
