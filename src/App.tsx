@@ -8,6 +8,7 @@ import LoginPage from '@/pages/auth/LoginPage'
 import SignUpPage from '@/pages/auth/SignUpPage'
 import OnboardingPage from '@/pages/onboarding/OnboardingPage'
 import HomePage from '@/pages/home/HomePage'
+import TodayQuestionPage from '@/pages/question/TodayQuestionPage'
 
 const App = () => {
   return (
@@ -25,6 +26,7 @@ const App = () => {
             <Route element={<ProtectedRoute />}>
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/home" element={<HomePage />} />
+              <Route path="/question" element={<TodayQuestionPage />} />
             </Route>
 
             {/* 소셜 로그인 후 돌아오는 화면 (로그인 여부와 상관없이 들어올 수 있어야 함) */}
