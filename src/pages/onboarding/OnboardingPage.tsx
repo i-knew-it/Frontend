@@ -49,12 +49,14 @@ const OnboardingPage = () => {
 
   // 온보딩이 끝났다고 표시하면 ProtectedRoute가 /home으로 이동시킴
   // (백엔드는 완료 응답에 사용자 정보를 주지 않으므로 직접 갱신)
-  const markCompleted = () => {
+  // 요청 도중 계정이 바뀌었으면 다른 사람을 완료 처리하지 않도록, 요청을 보낸 사용자일 때만 갱신
+  const markCompleted = (submittedUserId: string | undefined) => {
     const { user, setUser } = useAuthStore.getState()
-    if (user) setUser({ ...user, onboardingCompleted: true })
+    if (user && user.id === submittedUserId) setUser({ ...user, onboardingCompleted: true })
   }
 
   const submit = async () => {
+    const submittedUserId = useAuthStore.getState().user?.id
     setIsSubmitting(true)
     try {
       await completeOnboarding({
@@ -66,11 +68,11 @@ const OnboardingPage = () => {
         notifyAt: notify ? notifyAt : undefined,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       })
-      markCompleted()
+      markCompleted(submittedUserId)
     } catch (err) {
       // 다른 탭에서 이미 끝낸 경우 등. 완료된 것으로 보고 홈으로 보냄
       if (getApiErrorCode(err) === 'ONBOARDING_ALREADY_DONE') {
-        markCompleted()
+        markCompleted(submittedUserId)
         return
       }
       setError(getApiErrorMessage(err))
@@ -89,6 +91,12 @@ const OnboardingPage = () => {
     else void submit()
   }
 
+  // 버튼 클릭과 Enter 키(알림 시각 입력 중)가 같은 검사를 거치도록 폼 제출로 처리
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    handleNext()
+  }
+
   const handlePrev = () => {
     setError(null)
     setStep(step - 1)
@@ -97,7 +105,8 @@ const OnboardingPage = () => {
   const isLastStep = step === STEPS.length - 1
 
   return (
-    <main className="flex min-h-svh flex-col px-6 pt-8">
+    <main>
+      <form className="flex min-h-svh flex-col px-6 pt-8" onSubmit={handleSubmit} noValidate>
       {/* 진행 표시 */}
       <div className="mb-8">
         <p className="mb-2 text-sm text-muted-foreground">
@@ -200,11 +209,12 @@ const OnboardingPage = () => {
               이전
             </Button>
           )}
-          <Button type="button" size="lg" className="flex-[2]" onClick={handleNext} disabled={isSubmitting}>
+          <Button type="submit" size="lg" className="flex-[2]" disabled={isSubmitting}>
             {isLastStep ? (isSubmitting ? '저장 중…' : '시작하기') : '다음'}
           </Button>
         </div>
       </div>
+      </form>
     </main>
   )
 }
