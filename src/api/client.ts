@@ -25,6 +25,9 @@ let refreshPromise: Promise<string> | null = null
 
 export const refreshAccessToken = (): Promise<string> => {
   if (!refreshPromise) {
+    // 재발급을 시작한 사용자. 결과가 왔을 때 그 사이 계정이 바뀌었는지 확인하는 기준
+    const startUserId = useAuthStore.getState().user?.id
+
     // apiClient가 아닌 기본 axios로 보냄
     // → 재발급이 401이어도 아래 인터셉터가 또 재발급을 시도하지 않음
     refreshPromise = axios
@@ -34,6 +37,13 @@ export const refreshAccessToken = (): Promise<string> => {
       .then((res) => {
         const { accessToken } = res.data
         const { user, setAccessToken, clearAuth } = useAuthStore.getState()
+
+        // 재발급하는 사이 로그아웃·다른 계정 로그인이 있었다면 이 결과는 이전 세션 것
+        // 지금 로그인한 계정은 건드리지 않고 결과만 버림
+        if (user?.id !== startUserId) {
+          throw new Error('계정이 바뀌어 이전 재발급 결과를 사용하지 않았어요.')
+        }
+
         // Refresh Token 쿠키는 브라우저에 하나뿐이라, 다른 탭에서 다른 계정으로 로그인하면 바뀌어 있음
         // 그대로 쓰면 지금 사용자로 알고 다른 계정의 토큰으로 요청하게 되므로 로그아웃시킴
         // (토큰에서 사용자 ID를 못 읽으면 판단하지 않음. 형식 문제로 모두 로그아웃되는 것 방지)
@@ -75,6 +85,9 @@ apiClient.interceptors.response.use(
 
     original._retried = true
 
+    // 재발급이 실패했을 때 로그아웃시킬지 판단하는 기준 (그 사이 계정이 바뀌었으면 건드리지 않음)
+    const startUserId = useAuthStore.getState().user?.id
+
     // 이 요청이 나간 뒤 다른 요청이 이미 재발급을 끝냈다면
     // 재발급을 또 하지 않고 새 토큰으로 한 번만 재시도
     const currentToken = useAuthStore.getState().accessToken
@@ -89,7 +102,9 @@ apiClient.interceptors.response.use(
       return apiClient(original)
     } catch {
       // 재발급 실패 → 로그아웃 상태로. ProtectedRoute가 /login으로 보냄
-      useAuthStore.getState().clearAuth()
+      // 단, 그 사이 다른 계정으로 로그인했다면 그 계정은 로그아웃시키지 않음
+      const { user, clearAuth } = useAuthStore.getState()
+      if (user?.id === startUserId) clearAuth()
       return Promise.reject(error)
     }
   },
