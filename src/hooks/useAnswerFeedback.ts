@@ -31,7 +31,11 @@ export const useRetryFeedback = (answerId: string) => {
   return useMutation({
     mutationFn: () => retryFeedback(answerId),
     // 응답이 PENDING이라 캐시에 넣으면 위 조회가 다시 주기적으로 확인을 시작함
-    onSuccess: (data) => queryClient.setQueryData(key, data),
+    // 재시도 전에 시작된 조회가 늦게 도착해 FAILED로 덮어쓰지 못하게, 진행 중인 조회를 먼저 취소
+    onSuccess: async (data) => {
+      await queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData(key, data)
+    },
     // 이미 다시 분석 중이거나 횟수를 다 쓴 경우 등: 최신 상태를 다시 받아 화면을 맞춤
     onError: () => void queryClient.invalidateQueries({ queryKey: key }),
     // 오늘의 질문 응답에도 피드백 상태가 들어 있어서 함께 새로 받음
