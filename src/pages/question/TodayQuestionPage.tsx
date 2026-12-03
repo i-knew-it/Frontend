@@ -18,7 +18,8 @@ import { formatDate } from '@/utils/date'
 const TodayQuestionPage = () => {
   const { data: question, isPending, isError, error, refetch } = useTodayQuestion()
   // 방금 보낸 답변 (서버에서 원문을 받아 오기 전에 바로 보여 주는 용도)
-  const [sentContent, setSentContent] = useState<string | null>(null)
+  // 질문 ID와 함께 보관해서, 날짜가 바뀌어 질문이 달라지면 이전 답변이 새 질문 답변으로 보이지 않게 함
+  const [sentAnswer, setSentAnswer] = useState<{ questionId: string; content: string } | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const answerId = question?.answered ? (question.answerId ?? '') : ''
@@ -29,6 +30,7 @@ const TodayQuestionPage = () => {
     refetch: refetchFeedback,
   } = useAnswerFeedback(answerId)
 
+  const sentContent = sentAnswer && sentAnswer.questionId === question?.id ? sentAnswer.content : null
   const myContent = feedback?.content ?? sentContent
   const feedbackStatus = feedback?.feedbackStatus
 
@@ -75,7 +77,8 @@ const TodayQuestionPage = () => {
             )}
 
             {/* AI 피드백 */}
-            {question.answered && isFeedbackError && !feedback && (
+            {/* 처음 불러오기 실패, 또는 분석 중 확인이 계속 실패하는 경우 (완료·실패 화면은 그대로 둠) */}
+            {question.answered && isFeedbackError && (!feedback || feedbackStatus === 'PENDING') && (
               <ChatBubble role="ai">
                 <QuestionError error={feedbackError} onRetry={() => void refetchFeedback()} />
               </ChatBubble>
@@ -130,7 +133,11 @@ const TodayQuestionPage = () => {
             />
           ) : (
             // 질문이 바뀌면(다음 날) 쓰던 답변이 새 질문 아래 남지 않도록 질문 ID로 새로 그림
-            <AnswerForm key={question.id} questionId={question.id} onSubmitted={setSentContent} />
+            <AnswerForm
+              key={question.id}
+              questionId={question.id}
+              onSubmitted={(content) => setSentAnswer({ questionId: question.id, content })}
+            />
           )}
         </div>
       )}
