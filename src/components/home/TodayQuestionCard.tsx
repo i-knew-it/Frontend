@@ -29,8 +29,12 @@ const TodayQuestionCard = () => {
         <div className="grid gap-4">
           <QuestionMeta conceptTag={question.conceptTag} difficulty={question.difficulty} />
           <p className="line-clamp-3 text-lg leading-relaxed font-medium">{question.content}</p>
-          <Link to="/question" className={cn(buttonVariants({ size: 'lg' }), 'w-full')}>
-            답변하러 가기
+          {/* 오늘 이미 답변했으면 같은 대화 화면에서 피드백을 이어서 봄 */}
+          <Link
+            to="/question"
+            className={cn(buttonVariants({ variant: question.answered ? 'outline' : 'default', size: 'lg' }), 'w-full')}
+          >
+            {question.answered ? '피드백 보기' : '답변하러 가기'}
           </Link>
         </div>
       )}
