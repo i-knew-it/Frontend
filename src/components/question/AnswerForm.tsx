@@ -14,13 +14,15 @@ const MAX_ANSWER_LENGTH = 500
 
 interface AnswerFormProps {
   questionId: string
+  // 이 질문이 배정된 날짜 (같은 질문이 다른 날 다시 나와도 섞이지 않게 맞춰 봄)
+  assignedDate: string
   // 제출이 끝나면 내가 보낸 내용을 대화에 바로 보여 주기 위해 알려 줌
-  onSubmitted: (content: string) => void
+  onSubmitted: (answer: { answerId: string; content: string }) => void
 }
 
 // 대화 화면 아래의 답변 입력창
 // 쓰는 쪽에서 key={question.id}로 넘겨서, 질문이 바뀌면 입력 내용이 새로 시작되게 함
-const AnswerForm = ({ questionId, onSubmitted }: AnswerFormProps) => {
+const AnswerForm = ({ questionId, assignedDate, onSubmitted }: AnswerFormProps) => {
   const queryClient = useQueryClient()
   const userId = useAuthStore((state) => state.user?.id)
   const [answer, setAnswer] = useState('')
@@ -30,11 +32,13 @@ const AnswerForm = ({ questionId, onSubmitted }: AnswerFormProps) => {
     mutationFn: submitAnswer,
     onSuccess: ({ answerId, feedbackStatus }, { content }) => {
       // 서버에서 다시 받기 전에 먼저 "답변함"으로 바꿔서, 입력창이 사라지고 분석 중 말풍선이 바로 나오게 함
-      // 지금 계정의 질문 중, 방금 답변한 아직 답변 전인 항목에만 적용
+      // 지금 계정의 질문 중, 방금 답변한 (같은 질문·같은 배정일) 아직 답변 전인 항목에만 적용
       queryClient.setQueriesData<TodayQuestion>({ queryKey: ['questions', 'today', userId] }, (old) =>
-        old && old.id === questionId && !old.answered ? { ...old, answered: true, answerId, feedbackStatus } : old,
+        old && old.id === questionId && old.assignedDate === assignedDate && !old.answered
+          ? { ...old, answered: true, answerId, feedbackStatus }
+          : old,
       )
-      onSubmitted(content)
+      onSubmitted({ answerId, content })
       void queryClient.invalidateQueries({ queryKey: ['questions', 'today'] })
     },
     // 10자 미만, 오늘 이미 제출 등은 서버 문구를 그대로 보여줌
