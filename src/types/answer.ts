@@ -1,5 +1,10 @@
-// 백엔드 FeedbackStatus: AI 피드백 생성 상태
+// 백엔드 FeedbackStatus: AI 피드백 생성 상태 (학습 완료 여부와는 별개)
+// PENDING: 분석 중 / COMPLETED: 피드백 생성 완료 / FAILED: 분석 실패 (답변은 남아 있고 다시 시도 가능)
 export type FeedbackStatus = 'PENDING' | 'COMPLETED' | 'FAILED'
+
+// 백엔드 Judgment: 피드백 항목의 판정
+// CORRECT: 맞게 설명함 / MISSING: 빠뜨림 / WRONG: 개념 오류 / UNCERTAIN: 판단 보류
+export type Judgment = 'CORRECT' | 'MISSING' | 'WRONG' | 'UNCERTAIN'
 
 // POST /answers 요청 (백엔드 AnswerRequest)
 export interface AnswerRequest {
@@ -13,9 +18,46 @@ export interface AnswerResponse {
   feedbackStatus: FeedbackStatus
 }
 
-// 답변 제출 후 피드백 화면으로 넘기는 값 (피드백 조회 API가 생기기 전까지 내 답변을 바로 보여주는 용도)
-// 브라우저 방문 기록에 남는 값이라, 같은 탭에서 다른 계정이 뒤로 가기로 들어와도 보이지 않도록 주인을 함께 저장
-export interface SubmittedAnswerState {
+// 백엔드 AnswerStatus: 학습 진행 상태 (피드백 생성 상태 FeedbackStatus와는 별개)
+export type AnswerStatus = 'SUBMITTED' | 'FEEDBACK_READY' | 'COMPLETED'
+
+// 연속 학습(스트릭) (백엔드 StreakResponse)
+export interface Streak {
+  // 지금 이어지고 있는 연속 일수
+  current: number
+  // 최장 기록
+  longest: number
+  // 오늘 학습을 완료했는지
+  learnedToday: boolean
+}
+
+// POST /answers/:answerId/complete 응답
+export interface CompleteResponse {
+  answerId: string
+  status: AnswerStatus
+  streak: Streak
+}
+
+// 피드백 항목 하나 (백엔드 FeedbackResponse.Item)
+export interface FeedbackItem {
+  id: string
+  judgment: Judgment
+  // 답변 중 해당 부분. CORRECT·WRONG에만 있고 MISSING·UNCERTAIN은 null
+  targetText: string | null
+  // 판정 이유 한 줄
+  reason: string
+}
+
+// GET /answers/:answerId/feedback, POST /answers/:answerId/feedback/retry 응답
+export interface FeedbackResponse {
+  answerId: string
+  feedbackStatus: FeedbackStatus
+  // 제출한 답변 원문 (앞뒤 공백은 제출 때 잘림)
   content: string
-  userId: string
+  // 앞으로 더 다시 시도할 수 있는 횟수 (서버가 정한 한도. 화면에서는 따로 막지 않음)
+  remainingRetries: number
+  // 이 답변의 학습을 이미 완료했는지
+  learningCompleted: boolean
+  // COMPLETED일 때만 채워짐 (PENDING·FAILED는 빈 배열)
+  items: FeedbackItem[]
 }
