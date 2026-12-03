@@ -4,6 +4,7 @@ import { submitAnswer } from '@/api/answer'
 import FormError from '@/components/auth/FormError'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
+import { useAuthStore } from '@/stores/authStore'
 import type { TodayQuestion } from '@/types/question'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -21,6 +22,7 @@ interface AnswerFormProps {
 // 쓰는 쪽에서 key={question.id}로 넘겨서, 질문이 바뀌면 입력 내용이 새로 시작되게 함
 const AnswerForm = ({ questionId, onSubmitted }: AnswerFormProps) => {
   const queryClient = useQueryClient()
+  const userId = useAuthStore((state) => state.user?.id)
   const [answer, setAnswer] = useState('')
   const [message, setMessage] = useState<string | null>(null)
 
@@ -28,8 +30,9 @@ const AnswerForm = ({ questionId, onSubmitted }: AnswerFormProps) => {
     mutationFn: submitAnswer,
     onSuccess: ({ answerId, feedbackStatus }, { content }) => {
       // 서버에서 다시 받기 전에 먼저 "답변함"으로 바꿔서, 입력창이 사라지고 분석 중 말풍선이 바로 나오게 함
-      queryClient.setQueriesData<TodayQuestion>({ queryKey: ['questions', 'today'] }, (old) =>
-        old && old.id === questionId ? { ...old, answered: true, answerId, feedbackStatus } : old,
+      // 지금 계정의 질문 중, 방금 답변한 아직 답변 전인 항목에만 적용
+      queryClient.setQueriesData<TodayQuestion>({ queryKey: ['questions', 'today', userId] }, (old) =>
+        old && old.id === questionId && !old.answered ? { ...old, answered: true, answerId, feedbackStatus } : old,
       )
       onSubmitted(content)
       void queryClient.invalidateQueries({ queryKey: ['questions', 'today'] })
@@ -39,6 +42,8 @@ const AnswerForm = ({ questionId, onSubmitted }: AnswerFormProps) => {
   })
 
   const trimmedLength = answer.trim().length
+  // 10자 미만이라 막힌 경우에만 입력값이 잘못된 것 (서버 오류는 입력값 문제가 아님)
+  const isInvalid = !!message && trimmedLength < MIN_ANSWER_LENGTH
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -53,7 +58,7 @@ const AnswerForm = ({ questionId, onSubmitted }: AnswerFormProps) => {
 
   return (
     <form className="grid gap-2" onSubmit={handleSubmit} noValidate>
-      <FormError message={message} />
+      <FormError id="answer-error" message={message} />
       {/* 화면 낭독기용 진행 안내 (스피너는 낭독기에서 숨김). 항상 있어야 내용이 바뀔 때 읽어 줌 */}
       <p role="status" className="sr-only">
         {isPending ? '답변을 제출하고 있어요.' : ''}
@@ -67,6 +72,8 @@ const AnswerForm = ({ questionId, onSubmitted }: AnswerFormProps) => {
         rows={4}
         maxLength={MAX_ANSWER_LENGTH}
         disabled={isPending}
+        aria-invalid={isInvalid || undefined}
+        aria-describedby={message ? 'answer-error' : undefined}
         onChange={(e) => {
           setMessage(null)
           setAnswer(e.target.value)
