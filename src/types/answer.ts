@@ -2,6 +2,9 @@
 // PENDING: 분석 중 / COMPLETED: 피드백 생성 완료 / FAILED: 분석 실패 (답변은 남아 있고 다시 시도 가능)
 export type FeedbackStatus = 'PENDING' | 'COMPLETED' | 'FAILED'
 
+// AI 분석이 실패한 원인 (백엔드 FeedbackFailureReason)
+export type FeedbackErrorCode = 'AI_UNAVAILABLE' | 'AI_RESPONSE_INVALID' | 'ANALYSIS_INTERRUPTED' | 'INTERNAL_ERROR'
+
 // 백엔드 Judgment: 피드백 항목의 판정
 // CORRECT: 맞게 설명함 / MISSING: 빠뜨림 / WRONG: 개념 오류 / UNCERTAIN: 판단 보류
 export type Judgment = 'CORRECT' | 'MISSING' | 'WRONG' | 'UNCERTAIN'
@@ -58,6 +61,11 @@ export interface FeedbackResponse {
   remainingRetries: number
   // 이 답변의 학습을 이미 완료했는지
   learningCompleted: boolean
+  // FAILED일 때만 값이 있음 (그 외는 null)
+  // 실패 원인 코드. 원인이 기록되지 않은 예전 실패는 null일 수 있음
+  errorCode: FeedbackErrorCode | null
+  // 사용자에게 그대로 보여 줄 실패 문구 (예전 실패도 일반 문구가 들어 있음)
+  errorMessage: string | null
   // COMPLETED일 때만 채워짐 (PENDING·FAILED는 빈 배열)
   items: FeedbackItem[]
 }

@@ -100,7 +100,7 @@ const TodayQuestionPage = () => {
 
             {feedback && feedbackStatus === 'FAILED' && (
               <ChatBubble role="ai">
-                <FeedbackFailed answerId={feedback.answerId} />
+                <FeedbackFailed answerId={feedback.answerId} reason={feedback.errorMessage} />
               </ChatBubble>
             )}
 

@@ -15,6 +15,13 @@ export interface SignupRequest {
   nickname: string
 }
 
+// 닉네임 중복 확인 (참고용: 확인한 뒤 가입 전에 다른 사람이 먼저 쓰면 가입이 409 NICKNAME_ALREADY_EXISTS로 실패함)
+// 400 VALIDATION_ERROR: 형식 오류, 429 TOO_MANY_REQUESTS: 같은 IP에서 분당 20회 초과(로그인·가입과 합산)
+export const checkNickname = async (nickname: string): Promise<boolean> => {
+  const res = await apiClient.get<{ available: boolean }>('/auth/nickname/check', { params: { nickname } })
+  return res.data.available
+}
+
 // 내 정보 조회
 export const getMe = async (): Promise<User> => {
   const res = await apiClient.get<User>('/users/me')
