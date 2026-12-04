@@ -1,8 +1,8 @@
-import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { useRef, useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router-dom'
-import { saveAuth, signup } from '@/api/auth'
+import { checkNickname, saveAuth, signup } from '@/api/auth'
 import AuthLayout from '@/components/auth/AuthLayout'
 import FormError from '@/components/auth/FormError'
 import FormField from '@/components/auth/FormField'
@@ -13,13 +13,44 @@ import { signupSchema, type SignupForm } from './schemas'
 
 const SignUpPage = () => {
   const [serverError, setServerError] = useState<string | null>(null)
+  // 사용 가능하다고 확인된 닉네임 (입력이 바뀌면 더 이상 맞지 않으므로 닉네임과 함께 보관)
+  const [availableNickname, setAvailableNickname] = useState<string | null>(null)
+  const [isChecking, setIsChecking] = useState(false)
+  // 확인 요청이 겹쳤을 때 가장 마지막 요청의 결과만 쓰기 위한 번호
+  const checkSeq = useRef(0)
 
   const {
     register,
     handleSubmit,
     setError,
+    clearErrors,
+    getValues,
+    trigger,
+    control,
     formState: { errors, isSubmitting },
   } = useForm<SignupForm>({ resolver: zodResolver(signupSchema) })
+
+  const nicknameValue = (useWatch({ control, name: 'nickname' }) ?? '').trim()
+
+  // 닉네임 중복 확인. 형식이 맞을 때만 서버에 물어봄
+  const handleCheckNickname = async () => {
+    if (!(await trigger('nickname'))) return
+    const nickname = getValues('nickname').trim()
+    const seq = ++checkSeq.current
+    setIsChecking(true)
+    setAvailableNickname(null)
+    try {
+      const available = await checkNickname(nickname)
+      // 확인하는 동안 닉네임을 고쳤거나 다시 확인을 눌렀다면 이 결과는 버림
+      if (seq !== checkSeq.current || getValues('nickname').trim() !== nickname) return
+      if (available) setAvailableNickname(nickname)
+      else setError('nickname', { type: 'server', message: '이미 사용 중인 닉네임이에요.' })
+    } catch (error) {
+      if (seq === checkSeq.current) setError('nickname', { type: 'server', message: getApiErrorMessage(error) })
+    } finally {
+      if (seq === checkSeq.current) setIsChecking(false)
+    }
+  }
 
   const onSubmit = async (values: SignupForm) => {
     setServerError(null)
@@ -27,9 +58,16 @@ const SignUpPage = () => {
       // 가입하면 바로 로그인된 상태. 저장하면 PublicRoute가 /onboarding으로 이동시킴
       saveAuth(await signup(values))
     } catch (error) {
-      // 이메일 중복은 이메일 입력칸 아래에 보여줌
-      if (getApiErrorCode(error) === 'EMAIL_ALREADY_EXISTS') {
+      // 이메일·닉네임 중복은 해당 입력칸 아래에 보여줌
+      // (닉네임은 확인한 뒤 다른 사람이 먼저 쓴 경우에도 여기서 알게 됨)
+      const code = getApiErrorCode(error)
+      if (code === 'EMAIL_ALREADY_EXISTS') {
         setError('email', { message: getApiErrorMessage(error) })
+        return
+      }
+      if (code === 'NICKNAME_ALREADY_EXISTS') {
+        setAvailableNickname(null)
+        setError('nickname', { type: 'server', message: getApiErrorMessage(error) })
         return
       }
       setServerError(getApiErrorMessage(error))
@@ -55,7 +93,18 @@ const SignUpPage = () => {
           autoComplete="nickname"
           description="2~20자, 한글·영문·숫자·_"
           error={errors.nickname?.message}
-          {...register('nickname')}
+          success={availableNickname !== null && availableNickname === nicknameValue ? '사용할 수 있는 닉네임이에요.' : undefined}
+          action={
+            <Button type="button" variant="outline" className="h-9 shrink-0" disabled={isChecking || nicknameValue.length === 0} onClick={() => void handleCheckNickname()}>
+              {isChecking ? '확인 중…' : '중복 확인'}
+            </Button>
+          }
+          {...register('nickname', {
+            onChange: () => {
+              // 닉네임을 고치면 서버가 알려 준 이전 결과(중복 등)는 지움
+              if (errors.nickname?.type === 'server') clearErrors('nickname')
+            },
+          })}
         />
         <FormField
           id="password"
