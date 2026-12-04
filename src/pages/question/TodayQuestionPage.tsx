@@ -10,6 +10,7 @@ import AnswerForm from '@/components/question/AnswerForm'
 import QuestionError from '@/components/question/QuestionError'
 import QuestionMeta from '@/components/question/QuestionMeta'
 import { useAnswerFeedback } from '@/hooks/useAnswerFeedback'
+import { useChatContextStore } from '@/stores/chatContextStore'
 import { useTodayQuestion } from '@/hooks/useTodayQuestion'
 import { formatDate } from '@/utils/date'
 
@@ -21,6 +22,8 @@ const TodayQuestionPage = () => {
   // 답변 ID와 함께 보관해서, 서버가 알려 주는 오늘의 답변과 같을 때만 보여 줌 (날짜가 바뀌어도 이전 답변이 섞이지 않음)
   const [sentAnswer, setSentAnswer] = useState<{ answerId: string; content: string } | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const setChatAnswerId = useChatContextStore((state) => state.setAnswerId)
+  const setHasBottomInput = useChatContextStore((state) => state.setHasBottomInput)
 
   const answerId = question?.answered ? (question.answerId ?? '') : ''
   const {
@@ -33,6 +36,19 @@ const TodayQuestionPage = () => {
   const sentContent = sentAnswer && sentAnswer.answerId === question?.answerId ? sentAnswer.content : null
   const myContent = feedback?.content ?? sentContent
   const feedbackStatus = feedback?.feedbackStatus
+
+  // AI 피드백이 완료된 답변이 있으면 오른쪽 아래 AI 채팅 버튼이 이 답변을 맥락으로 대화하게 알려 둠 (서버가 피드백 완료 전에는 대화를 막음)
+  // 화면을 떠나면 해제. 답변 입력창이 떠 있는 동안은 채팅 버튼이 입력창을 가리지 않게 위로 올림
+  const chatAnswerId = feedback?.feedbackStatus === 'COMPLETED' ? feedback.answerId : null
+  const showsAnswerForm = !!question && !question.answered
+  useEffect(() => {
+    setChatAnswerId(chatAnswerId)
+    return () => setChatAnswerId(null)
+  }, [chatAnswerId, setChatAnswerId])
+  useEffect(() => {
+    setHasBottomInput(showsAnswerForm)
+    return () => setHasBottomInput(false)
+  }, [showsAnswerForm, setHasBottomInput])
 
   // 새 말풍선이 생기면 맨 아래로 내려서 보여 줌
   useEffect(() => {
@@ -47,7 +63,7 @@ const TodayQuestionPage = () => {
         </Link>
       </header>
 
-      <div className="flex flex-1 flex-col gap-3 px-6 pb-4">
+      <div className="flex flex-1 flex-col gap-3 px-6 pb-24">
         {isPending && <p className="text-sm text-muted-foreground">질문을 불러오는 중…</p>}
 
         {isError && <QuestionError error={error} onRetry={() => void refetch()} />}
@@ -120,26 +136,16 @@ const TodayQuestionPage = () => {
         <div ref={bottomRef} />
       </div>
 
-      {/* 아래 입력창: 답변 전에는 답변 입력, 답변 후에는 궁금한 점을 AI에게 묻는 자리(꼬리 질문, 백엔드 채팅 API가 생기면 연결) */}
-      {question && (
+      {/* 아래 입력창: 답변 전에만 보임. 답변 후 궁금한 점은 오른쪽 아래 AI 채팅 버튼으로 물어봄 */}
+      {question && !question.answered && (
         <div className="sticky bottom-0 bg-background px-6 pt-3 pb-6">
-          {question.answered ? (
-            <textarea
-              disabled
-              rows={1}
-              aria-label="궁금한 점 질문하기 (준비 중)"
-              placeholder="피드백을 보고 궁금한 점을 물어볼 수 있어요. (곧 열려요)"
-              className="w-full resize-none rounded-2xl border border-input bg-input/30 px-4 py-3 text-base opacity-60 md:text-sm"
-            />
-          ) : (
-            // 질문이 바뀌면(다음 날) 쓰던 답변이 새 질문 아래 남지 않도록 질문 ID로 새로 그림
-            <AnswerForm
-              key={question.id}
-              questionId={question.id}
-              assignedDate={question.assignedDate}
-              onSubmitted={setSentAnswer}
-            />
-          )}
+          {/* 질문이 바뀌면(다음 날) 쓰던 답변이 새 질문 아래 남지 않도록 질문 ID로 새로 그림 */}
+          <AnswerForm
+            key={question.id}
+            questionId={question.id}
+            assignedDate={question.assignedDate}
+            onSubmitted={setSentAnswer}
+          />
         </div>
       )}
     </main>

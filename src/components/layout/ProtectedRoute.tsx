@@ -1,4 +1,5 @@
 import { matchPath, Navigate, Outlet, useLocation } from 'react-router-dom'
+import FloatingChat from '@/components/chat/FloatingChat'
 import { useAuthStore } from '@/stores/authStore'
 
 // 로그인한 사용자만 들어올 수 있는 페이지
@@ -17,7 +18,13 @@ const ProtectedRoute = () => {
   if (!onboardingCompleted && !isOnboardingPage) return <Navigate to="/onboarding" replace />
   if (onboardingCompleted && isOnboardingPage) return <Navigate to="/home" replace />
 
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      {/* 온보딩 중에는 아직 질문할 게 없어서 띄우지 않음 */}
+      {!isOnboardingPage && <FloatingChat />}
+    </>
+  )
 }
 
 export default ProtectedRoute
