@@ -1,0 +1,215 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import ChatBubble from '@/components/chat/ChatBubble'
+import Spinner from '@/components/common/Spinner'
+import QuestionError from '@/components/question/QuestionError'
+import { Button } from '@/components/ui/button'
+import { CHAT_MESSAGE_LIMIT } from '@/constants/chat'
+import { useAnswerChat } from '@/hooks/useAnswerChat'
+import { useChatContextStore } from '@/stores/chatContextStore'
+
+// 모든 로그인 화면에서 언제든 열 수 있는 AI 채팅 (오른쪽 아래 동그란 버튼)
+// 피드백 화면에서 열면 그 답변을 AI가 알고 있는 상태로 대화하고, 그 외 화면의 자유 채팅은 백엔드가 준비되면 연결함
+const FloatingChat = () => {
+  const answerId = useChatContextStore((state) => state.answerId)
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  // 쓰던 글. 어느 답변에 대한 글인지 함께 두어서, 다른 답변 화면으로 가면 보이지 않게 함
+  const [draft, setDraft] = useState<{ answerId: string | null; text: string }>({ answerId: null, text: '' })
+  const openedRef = useRef(false)
+  const openButtonRef = useRef<HTMLButtonElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const bottomRef = useRef<HTMLDivElement>(null)
+
+  // 대화는 창을 닫아도 이어서 받아야 해서, 창이 아니라 이 컴포넌트가 들고 있음
+  const { history, pending, error, isSending, send } = useAnswerChat(answerId)
+
+  const messages = history.data?.messages ?? []
+  const askedCount = messages.filter((message) => message.role === 'user').length
+  const limitReached = askedCount >= CHAT_MESSAGE_LIMIT || !!error?.limitReached
+  const remaining = Math.max(CHAT_MESSAGE_LIMIT - askedCount, 0)
+  const input = draft.answerId === answerId ? draft.text : ''
+  const setInput = (update: string | ((current: string) => string)) =>
+    setDraft((old) => {
+      const current = old.answerId === answerId ? old.text : ''
+      return { answerId, text: typeof update === 'function' ? update(current) : update }
+    })
+
+  // 열리면 입력창(없으면 닫기 버튼)으로 포커스, 닫히면 열었던 버튼으로 포커스를 돌려줌, Esc로 닫기
+  useEffect(() => {
+    if (!open) {
+      if (openedRef.current) openButtonRef.current?.focus()
+      openedRef.current = false
+      return
+    }
+    openedRef.current = true
+    ;(textareaRef.current ?? closeButtonRef.current)?.focus()
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open])
+
+  // 새 말풍선이 생기거나 답이 이어서 오면 맨 아래로
+  useEffect(() => {
+    if (open) bottomRef.current?.scrollIntoView({ block: 'end' })
+  }, [open, messages.length, pending?.reply, error])
+
+  const close = () => setOpen(false)
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const content = input.trim()
+    if (!content || isSending || limitReached) return
+    setInput('')
+    const shouldRestore = await send(content)
+    // 실패했으면 다시 보낼 수 있게 쓰던 글을 돌려 놓음
+    if (shouldRestore) setInput((current) => current || content)
+  }
+
+  // 답변 맥락이 없는 화면 중, 답변 입력창이 아래에 있는 화면에서는 버튼이 입력창을 가리지 않게 위로 올림
+  const isAnswering = pathname.startsWith('/question') && !answerId
+
+  return (
+    <>
+      {!open && (
+        <div
+          className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[430px] justify-end px-6 ${
+            isAnswering ? 'pb-64' : 'pb-6'
+          }`}
+        >
+          <Button
+            ref={openButtonRef}
+            type="button"
+            aria-label="AI에게 질문하기"
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
+            className="pointer-events-auto size-14 rounded-full shadow-lg"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-6" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12Z" />
+            </svg>
+          </Button>
+        </div>
+      )}
+
+      {open && (
+        <div className="fixed inset-0 z-50 mx-auto flex w-full max-w-[430px] flex-col justify-end bg-foreground/30" onClick={close}>
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chat-title"
+            className="flex h-[80svh] flex-col rounded-t-3xl bg-background shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <header className="flex items-center justify-between px-6 pt-5 pb-3">
+              <h2 id="chat-title" className="text-base font-semibold">
+                AI에게 질문하기
+              </h2>
+              <Button ref={closeButtonRef} type="button" variant="ghost" size="sm" onClick={close}>
+                닫기
+              </Button>
+            </header>
+
+            <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-6 pb-3">
+              {!answerId && (
+                <ChatBubble role="ai">
+                  <p>
+                    오늘의 질문에 답하고 피드백을 받은 뒤, 그 화면에서 궁금한 점을 물어볼 수 있어요. 자유롭게 묻는 채팅은 곧 열려요.
+                  </p>
+                </ChatBubble>
+              )}
+
+              {answerId && (
+                <>
+                  {history.isPending && <p className="text-sm text-muted-foreground">대화를 불러오는 중…</p>}
+
+                  {history.isError && <QuestionError error={history.error} onRetry={() => void history.refetch()} />}
+
+                  {history.isSuccess && messages.length === 0 && !pending && (
+                    <ChatBubble role="ai">
+                      <p>내 답변과 피드백에 대해 궁금한 점을 물어보세요. 예를 들어 "왜 틀렸어?", "이 개념 더 설명해 줘"처럼요.</p>
+                    </ChatBubble>
+                  )}
+
+                  {messages.map((message) => (
+                    <ChatBubble key={message.id} role={message.role === 'user' ? 'me' : 'ai'} className="whitespace-pre-wrap">
+                      {message.content}
+                    </ChatBubble>
+                  ))}
+
+                  {pending && (
+                    <>
+                      <ChatBubble role="me" className="whitespace-pre-wrap">
+                        {pending.question}
+                      </ChatBubble>
+                      <ChatBubble role="ai" className="whitespace-pre-wrap">
+                        {pending.reply || (
+                          <span className="flex items-center gap-2 text-muted-foreground">
+                            <Spinner />
+                            답변을 쓰고 있어요
+                          </span>
+                        )}
+                      </ChatBubble>
+                    </>
+                  )}
+
+                  {error && (
+                    <ChatBubble role="ai">
+                      <p role="alert" className="text-destructive">
+                        {error.message}
+                      </p>
+                    </ChatBubble>
+                  )}
+                </>
+              )}
+
+              <div ref={bottomRef} />
+            </div>
+
+            {answerId && (
+              <form className="grid gap-2 px-6 pt-3 pb-6" onSubmit={(e) => void handleSubmit(e)}>
+                {/* 화면 낭독기용 진행 안내 (답이 한 글자씩 오는 동안 계속 읽지 않도록 이 문장만 알려 줌) */}
+                <p role="status" className="sr-only">
+                  {isSending ? 'AI가 답변을 쓰고 있어요.' : ''}
+                </p>
+                <label htmlFor="chat-input" className="sr-only">
+                  AI에게 물어볼 내용
+                </label>
+                <textarea
+                  id="chat-input"
+                  ref={textareaRef}
+                  value={input}
+                  rows={2}
+                  disabled={limitReached}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={limitReached ? '최대 대화 횟수에 도달했어요' : '궁금한 점을 물어보세요.'}
+                  className="w-full resize-none rounded-2xl border border-input bg-input/30 px-4 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
+                />
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs text-muted-foreground">
+                    {limitReached ? '최대 대화 횟수에 도달했어요' : `남은 질문 ${remaining}회`}
+                  </p>
+                  <Button type="submit" size="lg" disabled={isSending || limitReached || input.trim().length === 0}>
+                    {isSending ? (
+                      <>
+                        <Spinner />
+                        답변 중…
+                      </>
+                    ) : (
+                      '보내기'
+                    )}
+                  </Button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default FloatingChat
