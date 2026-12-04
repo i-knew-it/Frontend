@@ -16,6 +16,13 @@ interface PendingChat {
   reply: string
 }
 
+// 서버에 저장됐는지 알 수 없는 상태 (응답이 끊겼는데 대화도 다시 받지 못함). 확인하기 전에는 다시 보내지 않음
+interface UnsureChat {
+  scope: string
+  content: string
+  askedBefore: number
+}
+
 interface ChatError {
   scope: string
   message: string
@@ -40,6 +47,7 @@ export const useAnswerChat = (answerId: string | null) => {
 
   const [pendingState, setPending] = useState<PendingChat | null>(null)
   const [errorState, setError] = useState<ChatError | null>(null)
+  const [unsureState, setUnsure] = useState<UnsureChat | null>(null)
   const sendingRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -53,13 +61,15 @@ export const useAnswerChat = (answerId: string | null) => {
 
   const pending = pendingState?.scope === scope ? pendingState : null
   const error = errorState?.scope === scope ? errorState : null
+  const unsure = unsureState?.scope === scope ? unsureState : null
 
   const countUserMessages = (data: ChatHistoryResponse | undefined) =>
     data?.messages.filter((message) => message.role === 'user').length ?? 0
 
   // 말을 보내고 답을 받아 옴. 실패해서 입력창에 글을 되돌려 줘야 하면 true
   const send = async (content: string): Promise<boolean> => {
-    if (!userId || !id || sendingRef.current) return false
+    // 이전 말이 저장됐는지 확인되기 전에는 보내지 않음 (같은 말이 중복 저장되어 횟수가 더 소모되는 것 방지)
+    if (!userId || !id || sendingRef.current || unsure) return false
     sendingRef.current = true
 
     const controller = new AbortController()
@@ -100,12 +110,16 @@ export const useAnswerChat = (answerId: string | null) => {
       // 응답을 다 받은 직후에 끊기면 못 받았어도 저장됐을 수 있음 (그대로 다시 보내면 중복 저장되어 횟수가 더 소모됨)
       // 다시 보내게 하기 전에 대화를 받아 보고, 내 말이 이미 저장돼 있으면 그대로 보여 줌
       if (e instanceof ChatStreamError && e.code === STREAM_INCOMPLETE) {
+        let fresh: ChatHistoryResponse
         try {
-          const fresh = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
-          if (countUserMessages(fresh) > askedBefore) return false
+          fresh = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
         } catch {
-          // 확인하지 못하면 아래에서 실패로 안내
+          // 확인하지 못했으니 "저장 안 됨"이 아니라 "알 수 없음". 확인되기 전에는 다시 보내지 못하게 함
+          setUnsure({ scope, content, askedBefore })
+          setError({ scope, message: '답변이 끊겼고 대화를 확인하지 못했어요. 확인한 뒤 다시 보내 주세요.', limitReached: false })
+          return false
         }
+        if (countUserMessages(fresh) > askedBefore) return false
       }
 
       setError({
@@ -124,5 +138,20 @@ export const useAnswerChat = (answerId: string | null) => {
     }
   }
 
-  return { history, pending, error, isSending: pending !== null, send }
+  // 저장 여부를 다시 확인함. 저장돼 있으면 null, 저장되지 않았으면 입력창에 되돌려 줄 글을 돌려줌
+  const verify = async (): Promise<string | null> => {
+    const current = unsure
+    if (!current) return null
+    try {
+      const fresh = await queryClient.fetchQuery({ queryKey: key, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
+      setUnsure(null)
+      setError(null)
+      return countUserMessages(fresh) > current.askedBefore ? null : current.content
+    } catch {
+      setError({ scope, message: '대화를 확인하지 못했어요. 잠시 후 다시 확인해 주세요.', limitReached: false })
+      return null
+    }
+  }
+
+  return { history, pending, error, needsCheck: unsure !== null, isSending: pending !== null, send, verify }
 }

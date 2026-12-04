@@ -127,6 +127,11 @@ export const streamChatMessage = async (
     }
     parser.push(decoder.decode())
     parser.flush()
+  } catch (error) {
+    // 일부러 멈춘 경우와 서버가 알려 준 실패는 그대로 전달
+    if (signal?.aborted || error instanceof ChatStreamError) throw error
+    // 그 밖의 읽기 실패(연결 끊김 등)는 서버에 저장됐을 수 있으므로, 호출하는 쪽이 저장 여부를 먼저 확인하게 함
+    throw new ChatStreamError('답변을 받는 중 연결이 끊겼어요.', STREAM_INCOMPLETE)
   } finally {
     void reader.cancel().catch(() => undefined)
   }

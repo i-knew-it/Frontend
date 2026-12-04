@@ -22,7 +22,9 @@ const FloatingChat = () => {
   const bottomRef = useRef<HTMLDivElement>(null)
 
   // 대화는 창을 닫아도 이어서 받아야 해서, 창이 아니라 이 컴포넌트가 들고 있음
-  const { history, pending, error, isSending, send } = useAnswerChat(answerId)
+  const { history, pending, error, needsCheck, isSending, send, verify } = useAnswerChat(answerId)
+  const [isVerifying, setIsVerifying] = useState(false)
+  const dialogRef = useRef<HTMLElement>(null)
 
   const messages = history.data?.messages ?? []
   const askedCount = messages.filter((message) => message.role === 'user').length
@@ -45,7 +47,32 @@ const FloatingChat = () => {
     openedRef.current = true
     ;(textareaRef.current ?? closeButtonRef.current)?.focus()
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        return
+      }
+      if (e.key !== 'Tab') return
+      // 창이 열려 있는 동안 Tab이 뒤의 화면으로 빠져나가지 않고 창 안에서만 돌게 함
+      const dialog = dialogRef.current
+      if (!dialog) return
+      const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea:not([disabled])')]
+      if (focusable.length === 0) {
+        e.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+      if (!dialog.contains(active)) {
+        e.preventDefault()
+        first.focus()
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -64,8 +91,20 @@ const FloatingChat = () => {
     if (!content || isSending || limitReached) return
     setInput('')
     const shouldRestore = await send(content)
-    // 실패했으면 다시 보낼 수 있게 쓰던 글을 돌려 놓음
-    if (shouldRestore) setInput((current) => current || content)
+    // 실패했으면 다시 보낼 수 있게 쓰던 글을 돌려 놓음 (그 사이 다른 답변 화면으로 옮겼다면 그 화면의 글은 건드리지 않음)
+    if (shouldRestore) restoreDraft(answerId, content)
+  }
+
+  const restoreDraft = (target: string | null, content: string) =>
+    setDraft((current) => (current.answerId === target ? { ...current, text: current.text || content } : current))
+
+  // 저장 여부를 알 수 없던 말을 다시 확인함. 저장되지 않았다면 입력창에 돌려 놓음
+  const handleVerify = async () => {
+    setIsVerifying(true)
+    const target = answerId
+    const toRestore = await verify()
+    setIsVerifying(false)
+    if (toRestore) restoreDraft(target, toRestore)
   }
 
   return (
@@ -94,6 +133,7 @@ const FloatingChat = () => {
       {open && (
         <div className="fixed inset-0 z-50 mx-auto flex w-full max-w-[430px] flex-col justify-end bg-foreground/30" onClick={close}>
           <section
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="chat-title"
@@ -154,9 +194,16 @@ const FloatingChat = () => {
 
                   {error && (
                     <ChatBubble role="ai">
-                      <p role="alert" className="text-destructive">
-                        {error.message}
-                      </p>
+                      <div className="grid gap-2">
+                        <p role="alert" className="text-destructive">
+                          {error.message}
+                        </p>
+                        {needsCheck && (
+                          <Button type="button" variant="outline" className="w-fit" disabled={isVerifying} onClick={() => void handleVerify()}>
+                            {isVerifying ? '확인 중…' : '대화 다시 확인'}
+                          </Button>
+                        )}
+                      </div>
                     </ChatBubble>
                   )}
                 </>
@@ -189,7 +236,7 @@ const FloatingChat = () => {
                   <p className="text-xs text-muted-foreground">
                     {limitReached ? '최대 대화 횟수에 도달했어요' : `남은 질문 ${remaining}회`}
                   </p>
-                  <Button type="submit" size="lg" disabled={isSending || limitReached || input.trim().length === 0}>
+                  <Button type="submit" size="lg" disabled={isSending || limitReached || needsCheck || input.trim().length === 0}>
                     {isSending ? (
                       <>
                         <Spinner />
