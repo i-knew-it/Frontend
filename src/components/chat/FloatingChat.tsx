@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
 import ChatBubble from '@/components/chat/ChatBubble'
 import Spinner from '@/components/common/Spinner'
 import QuestionError from '@/components/question/QuestionError'
 import { Button } from '@/components/ui/button'
-import { CHAT_MESSAGE_LIMIT } from '@/constants/chat'
+import { CHAT_MESSAGE_LIMIT, CHAT_MESSAGE_MAX_LENGTH } from '@/constants/chat'
 import { useAnswerChat } from '@/hooks/useAnswerChat'
 import { useChatContextStore } from '@/stores/chatContextStore'
 
@@ -12,7 +11,7 @@ import { useChatContextStore } from '@/stores/chatContextStore'
 // 피드백 화면에서 열면 그 답변을 AI가 알고 있는 상태로 대화하고, 그 외 화면의 자유 채팅은 백엔드가 준비되면 연결함
 const FloatingChat = () => {
   const answerId = useChatContextStore((state) => state.answerId)
-  const { pathname } = useLocation()
+  const hasBottomInput = useChatContextStore((state) => state.hasBottomInput)
   const [open, setOpen] = useState(false)
   // 쓰던 글. 어느 답변에 대한 글인지 함께 두어서, 다른 답변 화면으로 가면 보이지 않게 함
   const [draft, setDraft] = useState<{ answerId: string | null; text: string }>({ answerId: null, text: '' })
@@ -29,6 +28,8 @@ const FloatingChat = () => {
   const askedCount = messages.filter((message) => message.role === 'user').length
   const limitReached = askedCount >= CHAT_MESSAGE_LIMIT || !!error?.limitReached
   const remaining = Math.max(CHAT_MESSAGE_LIMIT - askedCount, 0)
+  // 대화가 비어 있으면 서버가 AI의 첫 질문으로 시작함 (이때 보낸 내 말은 서버가 쓰지 않으므로 입력을 막고 시작 버튼만 둠)
+  const needsStart = history.isSuccess && messages.length === 0
   const input = draft.answerId === answerId ? draft.text : ''
   const setInput = (update: string | ((current: string) => string)) =>
     setDraft((old) => {
@@ -62,22 +63,19 @@ const FloatingChat = () => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const content = input.trim()
-    if (!content || isSending || limitReached) return
+    if (!content || isSending || limitReached || needsStart) return
     setInput('')
     const shouldRestore = await send(content)
     // 실패했으면 다시 보낼 수 있게 쓰던 글을 돌려 놓음
     if (shouldRestore) setInput((current) => current || content)
   }
 
-  // 답변 맥락이 없는 화면 중, 답변 입력창이 아래에 있는 화면에서는 버튼이 입력창을 가리지 않게 위로 올림
-  const isAnswering = pathname.startsWith('/question') && !answerId
-
   return (
     <>
       {!open && (
         <div
           className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto flex w-full max-w-[430px] justify-end px-6 ${
-            isAnswering ? 'pb-64' : 'pb-6'
+            hasBottomInput ? 'pb-64' : 'pb-6'
           }`}
         >
           <Button
@@ -117,7 +115,7 @@ const FloatingChat = () => {
               {!answerId && (
                 <ChatBubble role="ai">
                   <p>
-                    오늘의 질문에 답하고 피드백을 받은 뒤, 그 화면에서 궁금한 점을 물어볼 수 있어요. 자유롭게 묻는 채팅은 곧 열려요.
+                    오늘의 질문에 답하고 AI 피드백이 나오면, 그 화면에서 답변에 대해 궁금한 점을 물어볼 수 있어요. 자유롭게 묻는 채팅은 곧 열려요.
                   </p>
                 </ChatBubble>
               )}
@@ -128,9 +126,12 @@ const FloatingChat = () => {
 
                   {history.isError && <QuestionError error={history.error} onRetry={() => void history.refetch()} />}
 
-                  {history.isSuccess && messages.length === 0 && !pending && (
-                    <ChatBubble role="ai">
-                      <p>내 답변과 피드백에 대해 궁금한 점을 물어보세요. 예를 들어 "왜 틀렸어?", "이 개념 더 설명해 줘"처럼요.</p>
+                  {needsStart && !pending && (
+                    <ChatBubble role="ai" className="grid gap-3">
+                      <p>내 답변과 피드백을 바탕으로 AI가 먼저 질문을 던져 드려요. 그 뒤로는 궁금한 점을 자유롭게 물어볼 수 있어요.</p>
+                      <Button type="button" className="w-fit" onClick={() => void send()}>
+                        AI에게 질문 받기
+                      </Button>
                     </ChatBubble>
                   )}
 
@@ -142,9 +143,11 @@ const FloatingChat = () => {
 
                   {pending && (
                     <>
-                      <ChatBubble role="me" className="whitespace-pre-wrap">
-                        {pending.question}
-                      </ChatBubble>
+                      {pending.question !== null && (
+                        <ChatBubble role="me" className="whitespace-pre-wrap">
+                          {pending.question}
+                        </ChatBubble>
+                      )}
                       <ChatBubble role="ai" className="whitespace-pre-wrap">
                         {pending.reply || (
                           <span className="flex items-center gap-2 text-muted-foreground">
@@ -183,16 +186,17 @@ const FloatingChat = () => {
                   ref={textareaRef}
                   value={input}
                   rows={2}
-                  disabled={limitReached}
+                  maxLength={CHAT_MESSAGE_MAX_LENGTH}
+                  disabled={limitReached || needsStart}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder={limitReached ? '최대 대화 횟수에 도달했어요' : '궁금한 점을 물어보세요.'}
+                  placeholder={limitReached ? '최대 대화 횟수에 도달했어요' : needsStart ? '위 버튼으로 먼저 시작해 주세요.' : '궁금한 점을 물어보세요.'}
                   className="w-full resize-none rounded-2xl border border-input bg-input/30 px-4 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">
                     {limitReached ? '최대 대화 횟수에 도달했어요' : `남은 질문 ${remaining}회`}
                   </p>
-                  <Button type="submit" size="lg" disabled={isSending || limitReached || input.trim().length === 0}>
+                  <Button type="submit" size="lg" disabled={isSending || limitReached || needsStart || input.trim().length === 0}>
                     {isSending ? (
                       <>
                         <Spinner />

@@ -23,6 +23,7 @@ const TodayQuestionPage = () => {
   const [sentAnswer, setSentAnswer] = useState<{ answerId: string; content: string } | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const setChatAnswerId = useChatContextStore((state) => state.setAnswerId)
+  const setHasBottomInput = useChatContextStore((state) => state.setHasBottomInput)
 
   const answerId = question?.answered ? (question.answerId ?? '') : ''
   const {
@@ -36,11 +37,18 @@ const TodayQuestionPage = () => {
   const myContent = feedback?.content ?? sentContent
   const feedbackStatus = feedback?.feedbackStatus
 
-  // 답변이 있으면 오른쪽 아래 AI 채팅 버튼이 이 답변을 맥락으로 대화하게 알려 둠 (화면을 떠나면 해제)
+  // AI 피드백이 완료된 답변이 있으면 오른쪽 아래 AI 채팅 버튼이 이 답변을 맥락으로 대화하게 알려 둠 (서버가 피드백 완료 전에는 대화를 막음)
+  // 화면을 떠나면 해제. 답변 입력창이 떠 있는 동안은 채팅 버튼이 입력창을 가리지 않게 위로 올림
+  const chatAnswerId = feedback?.feedbackStatus === 'COMPLETED' ? feedback.answerId : null
+  const showsAnswerForm = !!question && !question.answered
   useEffect(() => {
-    setChatAnswerId(answerId || null)
+    setChatAnswerId(chatAnswerId)
     return () => setChatAnswerId(null)
-  }, [answerId, setChatAnswerId])
+  }, [chatAnswerId, setChatAnswerId])
+  useEffect(() => {
+    setHasBottomInput(showsAnswerForm)
+    return () => setHasBottomInput(false)
+  }, [showsAnswerForm, setHasBottomInput])
 
   // 새 말풍선이 생기면 맨 아래로 내려서 보여 줌
   useEffect(() => {
