@@ -47,7 +47,8 @@ export const useAnswerChat = (answerId: string | null) => {
 
   const [pendingState, setPending] = useState<PendingChat | null>(null)
   const [errorState, setError] = useState<ChatError | null>(null)
-  const [unsureState, setUnsure] = useState<UnsureChat | null>(null)
+  // 저장 여부를 알 수 없는 상태는 답변별로 따로 보관 (다른 답변으로 옮겨 가도, 돌아왔을 때 재전송이 막혀 있어야 함)
+  const [unsureMap, setUnsureMap] = useState<Record<string, UnsureChat>>({})
   const sendingRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
 
@@ -61,7 +62,9 @@ export const useAnswerChat = (answerId: string | null) => {
 
   const pending = pendingState?.scope === scope ? pendingState : null
   const error = errorState?.scope === scope ? errorState : null
-  const unsure = unsureState?.scope === scope ? unsureState : null
+  const unsure = unsureMap[scope] ?? null
+  const clearUnsure = (target: string) =>
+    setUnsureMap((old) => Object.fromEntries(Object.entries(old).filter(([key]) => key !== target)))
 
   const countUserMessages = (data: ChatHistoryResponse | undefined) =>
     data?.messages.filter((message) => message.role === 'user').length ?? 0
@@ -75,7 +78,19 @@ export const useAnswerChat = (answerId: string | null) => {
     const controller = new AbortController()
     abortRef.current = controller
     const requestKey = key
-    const askedBefore = countUserMessages(queryClient.getQueryData<ChatHistoryResponse>(requestKey))
+
+    // 저장 여부를 비교할 기준(보내기 전의 내 질문 수)은 확실한 값이어야 함. 대화를 아직 못 받았다면 먼저 받고, 못 받으면 보내지 않음
+    let before = queryClient.getQueryData<ChatHistoryResponse>(requestKey)
+    if (!before) {
+      try {
+        before = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
+      } catch {
+        sendingRef.current = false
+        setError({ scope, message: '대화를 불러오지 못해 보내지 못했어요. 잠시 후 다시 시도해 주세요.', limitReached: false })
+        return true
+      }
+    }
+    const askedBefore = countUserMessages(before)
     let reply = ''
 
     setError(null)
@@ -115,7 +130,7 @@ export const useAnswerChat = (answerId: string | null) => {
           fresh = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
         } catch {
           // 확인하지 못했으니 "저장 안 됨"이 아니라 "알 수 없음". 확인되기 전에는 다시 보내지 못하게 함
-          setUnsure({ scope, content, askedBefore })
+          setUnsureMap((old) => ({ ...old, [scope]: { scope, content, askedBefore } }))
           setError({ scope, message: '답변이 끊겼고 대화를 확인하지 못했어요. 확인한 뒤 다시 보내 주세요.', limitReached: false })
           return false
         }
@@ -144,11 +159,12 @@ export const useAnswerChat = (answerId: string | null) => {
     if (!current) return null
     try {
       const fresh = await queryClient.fetchQuery({ queryKey: key, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
-      setUnsure(null)
-      setError(null)
+      // 확인하는 동안 다른 답변으로 옮겨 갔더라도, 이 확인이 시작된 답변의 상태만 지움
+      clearUnsure(current.scope)
+      setError((old) => (old?.scope === current.scope ? null : old))
       return countUserMessages(fresh) > current.askedBefore ? null : current.content
     } catch {
-      setError({ scope, message: '대화를 확인하지 못했어요. 잠시 후 다시 확인해 주세요.', limitReached: false })
+      setError({ scope: current.scope, message: '대화를 확인하지 못했어요. 잠시 후 다시 확인해 주세요.', limitReached: false })
       return null
     }
   }
