@@ -30,6 +30,7 @@ const SignUpPage = () => {
     formState: { errors, isSubmitting },
   } = useForm<SignupForm>({ resolver: zodResolver(signupSchema) })
 
+  const nicknameField = register('nickname')
   const nicknameValue = (useWatch({ control, name: 'nickname' }) ?? '').trim()
 
   // 닉네임 중복 확인. 형식이 맞을 때만 서버에 물어봄
@@ -99,12 +100,17 @@ const SignUpPage = () => {
               {isChecking ? '확인 중…' : '중복 확인'}
             </Button>
           }
-          {...register('nickname', {
-            onChange: () => {
-              // 닉네임을 고치면 서버가 알려 준 이전 결과(중복 등)는 지움
-              if (errors.nickname?.type === 'server') clearErrors('nickname')
-            },
-          })}
+          {...nicknameField}
+          onChange={(e) => {
+            void nicknameField.onChange(e)
+            // 닉네임을 고치면 진행 중이던 확인과 이전 성공 결과를 모두 무효로 함
+            // (A를 확인하는 중 B로 바꿨다가 A로 되돌려도 이전 결과가 다시 살아나지 않게 요청 번호를 올림)
+            checkSeq.current += 1
+            setAvailableNickname(null)
+            setIsChecking(false)
+            // 서버가 알려 준 이전 결과(중복 등)는 지움
+            if (errors.nickname?.type === 'server') clearErrors('nickname')
+          }}
         />
         <FormField
           id="password"
