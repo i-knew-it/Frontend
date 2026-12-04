@@ -28,8 +28,6 @@ const FloatingChat = () => {
   const askedCount = messages.filter((message) => message.role === 'user').length
   const limitReached = askedCount >= CHAT_MESSAGE_LIMIT || !!error?.limitReached
   const remaining = Math.max(CHAT_MESSAGE_LIMIT - askedCount, 0)
-  // 대화가 비어 있으면 서버가 AI의 첫 질문으로 시작함 (이때 보낸 내 말은 서버가 쓰지 않으므로 입력을 막고 시작 버튼만 둠)
-  const needsStart = history.isSuccess && messages.length === 0
   const input = draft.answerId === answerId ? draft.text : ''
   const setInput = (update: string | ((current: string) => string)) =>
     setDraft((old) => {
@@ -63,7 +61,7 @@ const FloatingChat = () => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const content = input.trim()
-    if (!content || isSending || limitReached || needsStart) return
+    if (!content || isSending || limitReached) return
     setInput('')
     const shouldRestore = await send(content)
     // 실패했으면 다시 보낼 수 있게 쓰던 글을 돌려 놓음
@@ -126,12 +124,9 @@ const FloatingChat = () => {
 
                   {history.isError && <QuestionError error={history.error} onRetry={() => void history.refetch()} />}
 
-                  {needsStart && !pending && (
-                    <ChatBubble role="ai" className="grid gap-3">
-                      <p>내 답변과 피드백을 바탕으로 AI가 먼저 질문을 던져 드려요. 그 뒤로는 궁금한 점을 자유롭게 물어볼 수 있어요.</p>
-                      <Button type="button" className="w-fit" onClick={() => void send()}>
-                        AI에게 질문 받기
-                      </Button>
+                  {history.isSuccess && messages.length === 0 && !pending && (
+                    <ChatBubble role="ai">
+                      <p>내 답변과 피드백에 대해 궁금한 점을 물어보세요. 예를 들어 "왜 틀렸어?", "이 개념 더 설명해 줘"처럼요.</p>
                     </ChatBubble>
                   )}
 
@@ -143,11 +138,9 @@ const FloatingChat = () => {
 
                   {pending && (
                     <>
-                      {pending.question !== null && (
-                        <ChatBubble role="me" className="whitespace-pre-wrap">
-                          {pending.question}
-                        </ChatBubble>
-                      )}
+                      <ChatBubble role="me" className="whitespace-pre-wrap">
+                        {pending.question}
+                      </ChatBubble>
                       <ChatBubble role="ai" className="whitespace-pre-wrap">
                         {pending.reply || (
                           <span className="flex items-center gap-2 text-muted-foreground">
@@ -187,16 +180,16 @@ const FloatingChat = () => {
                   value={input}
                   rows={2}
                   maxLength={CHAT_MESSAGE_MAX_LENGTH}
-                  disabled={limitReached || needsStart}
+                  disabled={limitReached}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder={limitReached ? '최대 대화 횟수에 도달했어요' : needsStart ? '위 버튼으로 먼저 시작해 주세요.' : '궁금한 점을 물어보세요.'}
+                  placeholder={limitReached ? '최대 대화 횟수에 도달했어요' : '궁금한 점을 물어보세요.'}
                   className="w-full resize-none rounded-2xl border border-input bg-input/30 px-4 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">
                     {limitReached ? '최대 대화 횟수에 도달했어요' : `남은 질문 ${remaining}회`}
                   </p>
-                  <Button type="submit" size="lg" disabled={isSending || limitReached || needsStart || input.trim().length === 0}>
+                  <Button type="submit" size="lg" disabled={isSending || limitReached || input.trim().length === 0}>
                     {isSending ? (
                       <>
                         <Spinner />

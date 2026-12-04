@@ -32,16 +32,16 @@ interface StreamOptions {
 // 스트림이 done 없이 끝났을 때의 코드 (서버에는 저장됐을 수 있어서 호출하는 쪽이 대화를 다시 받아 확인해야 함)
 export const STREAM_INCOMPLETE = 'STREAM_INCOMPLETE'
 
-// 답변에 대해 AI와 대화하고, AI의 답을 스트리밍으로 받음 (AI가 질문·답변·피드백을 읽고 답함). 저장된 AI 메시지를 돌려줌
-// content를 생략하면(대화를 시작하는 첫 호출에서만 가능) AI가 먼저 첫 꼬리 질문을 함. 대화가 이미 있으면 content가 필요함(1~500자)
+// 답변에 대해 AI와 대화하고, AI의 답을 스트리밍으로 받음 (AI가 질문·답변·피드백을 읽고 답함)
+// 끝나면 저장된 AI 메시지를 돌려줌. 서버가 done에 메시지를 담아 주지 않는 형식이면 null (호출하는 쪽이 대화를 다시 받아 맞춤)
 // 응답이 text/event-stream이고 POST라서 axios·EventSource는 못 쓰고 fetch로 직접 읽음
 // 스트림이 시작되기 전의 실패는 JSON 에러: 400 VALIDATION_ERROR, 403 FORBIDDEN, 409 FEEDBACK_NOT_READY·CHAT_LIMIT_EXCEEDED,
 // 429 TOO_MANY_REQUESTS(이미 진행 중인 대화가 있음), 503 AI_CHAT_FAILED(서버가 바쁨). 시작된 뒤의 실패는 error 이벤트
 export const streamChatMessage = async (
   answerId: string,
-  content: string | undefined,
+  content: string,
   { signal, onToken }: StreamOptions,
-): Promise<ChatMessage> => {
+): Promise<ChatMessage | null> => {
   const url = `${baseURL}/answers/${encodeURIComponent(answerId)}/chat`
   const startUserId = useAuthStore.getState().user?.id
 
@@ -53,7 +53,7 @@ export const streamChatMessage = async (
         Accept: 'text/event-stream',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify(content === undefined ? {} : { content }),
+      body: JSON.stringify({ content }),
       signal,
     })
 
@@ -93,7 +93,7 @@ export const streamChatMessage = async (
 
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
-  const result: { saved: ChatMessage | null } = { saved: null }
+  const result: { finished: boolean; saved: ChatMessage | null } = { finished: false, saved: null }
 
   const parser = createSseParser(({ event, data }) => {
     let payload: unknown
@@ -102,13 +102,19 @@ export const streamChatMessage = async (
     } catch {
       return // 알 수 없는 줄은 건너뜀
     }
-    if (event === 'token') {
-      onToken((payload as ChatTokenEvent).text)
-    } else if (event === 'done') {
-      result.saved = payload as ChatMessage
-    } else if (event === 'error') {
-      const { code, message } = payload as ChatErrorEvent
-      throw new ChatStreamError(message ?? DEFAULT_ERROR_MESSAGE, code)
+    // 이벤트 이름(event: token)으로 구분하는 형식과 data 안의 type(delta)으로 구분하는 형식 둘 다 읽음
+    const kind = event !== 'message' ? event : (payload as { type?: string } | null)?.type
+    if (kind === 'token' || kind === 'delta') {
+      const { text, content } = payload as ChatTokenEvent
+      onToken(text ?? content ?? '')
+    } else if (kind === 'done') {
+      result.finished = true
+      // 저장된 AI 메시지가 같이 오면 그대로 씀
+      const message = payload as Partial<ChatMessage> | null
+      if (message?.id && message.role && typeof message.content === 'string') result.saved = message as ChatMessage
+    } else if (kind === 'error') {
+      const { code, message } = (payload ?? {}) as ChatErrorEvent
+      throw new ChatStreamError(message ?? DEFAULT_ERROR_MESSAGE, code ?? 'AI_CHAT_FAILED')
     }
   })
 
@@ -126,6 +132,6 @@ export const streamChatMessage = async (
   }
 
   // done 없이 끝났다면 중간에 끊긴 것
-  if (!result.saved) throw new ChatStreamError('답변을 받는 중 연결이 끊겼어요.', STREAM_INCOMPLETE)
+  if (!result.finished) throw new ChatStreamError('답변을 받는 중 연결이 끊겼어요.', STREAM_INCOMPLETE)
   return result.saved
 }

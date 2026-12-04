@@ -10,10 +10,9 @@ const DEFAULT_ERROR_MESSAGE = '서버에 연결하지 못했어요. 잠시 후 �
 export const chatKey = (answerId: string, userId: string | undefined) => ['answers', answerId, 'chat', userId]
 
 // 지금 보내서 답을 받고 있는 차례. scope는 "어느 계정의 어느 답변"인지 (다른 답변·계정으로 바뀌면 보여 주지 않음)
-// question이 null이면 AI가 먼저 묻는 첫 차례 (내가 보낸 말이 없음)
 interface PendingChat {
   scope: string
-  question: string | null
+  question: string
   reply: string
 }
 
@@ -58,9 +57,8 @@ export const useAnswerChat = (answerId: string | null) => {
   const countUserMessages = (data: ChatHistoryResponse | undefined) =>
     data?.messages.filter((message) => message.role === 'user').length ?? 0
 
-  // 말을 보내고 답을 받아 옴. content를 생략하면(대화가 비어 있을 때만) AI가 먼저 첫 질문을 함
-  // 실패해서 입력창에 글을 되돌려 줘야 하면 true
-  const send = async (content?: string): Promise<boolean> => {
+  // 말을 보내고 답을 받아 옴. 실패해서 입력창에 글을 되돌려 줘야 하면 true
+  const send = async (content: string): Promise<boolean> => {
     if (!userId || !id || sendingRef.current) return false
     sendingRef.current = true
 
@@ -71,7 +69,7 @@ export const useAnswerChat = (answerId: string | null) => {
     let reply = ''
 
     setError(null)
-    setPending({ scope, question: content ?? null, reply })
+    setPending({ scope, question: content, reply })
 
     try {
       const saved = await streamChatMessage(id, content, {
@@ -89,10 +87,9 @@ export const useAnswerChat = (answerId: string | null) => {
       queryClient.setQueryData<ChatHistoryResponse>(requestKey, (old) => ({
         messages: [
           ...(old?.messages ?? []),
-          ...(content !== undefined
-            ? [{ id: `local-user-${now}`, role: 'user' as const, content, createdAt: now }]
-            : []),
-          saved,
+          { id: `local-user-${now}`, role: 'user' as const, content, createdAt: now },
+          // 서버가 저장된 메시지를 주지 않으면 받은 글로 임시 말풍선을 만들고, 아래 조회로 서버 값에 맞춤
+          saved ?? { id: `local-assistant-${now}`, role: 'assistant' as const, content: reply, createdAt: now },
         ],
       }))
       return false
@@ -105,8 +102,7 @@ export const useAnswerChat = (answerId: string | null) => {
       if (e instanceof ChatStreamError && e.code === STREAM_INCOMPLETE) {
         try {
           const fresh = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
-          const saved = content === undefined ? fresh.messages.length > 0 : countUserMessages(fresh) > askedBefore
-          if (saved) return false
+          if (countUserMessages(fresh) > askedBefore) return false
         } catch {
           // 확인하지 못하면 아래에서 실패로 안내
         }
