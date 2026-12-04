@@ -18,8 +18,8 @@ import { formatDate } from '@/utils/date'
 const TodayQuestionPage = () => {
   const { data: question, isPending, isError, error, refetch } = useTodayQuestion()
   // 방금 보낸 답변 (서버에서 원문을 받아 오기 전에 바로 보여 주는 용도)
-  // 질문 ID와 함께 보관해서, 날짜가 바뀌어 질문이 달라지면 이전 답변이 새 질문 답변으로 보이지 않게 함
-  const [sentAnswer, setSentAnswer] = useState<{ questionId: string; content: string } | null>(null)
+  // 답변 ID와 함께 보관해서, 서버가 알려 주는 오늘의 답변과 같을 때만 보여 줌 (날짜가 바뀌어도 이전 답변이 섞이지 않음)
+  const [sentAnswer, setSentAnswer] = useState<{ answerId: string; content: string } | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const answerId = question?.answered ? (question.answerId ?? '') : ''
@@ -30,7 +30,7 @@ const TodayQuestionPage = () => {
     refetch: refetchFeedback,
   } = useAnswerFeedback(answerId)
 
-  const sentContent = sentAnswer && sentAnswer.questionId === question?.id ? sentAnswer.content : null
+  const sentContent = sentAnswer && sentAnswer.answerId === question?.answerId ? sentAnswer.content : null
   const myContent = feedback?.content ?? sentContent
   const feedbackStatus = feedback?.feedbackStatus
 
@@ -136,7 +136,8 @@ const TodayQuestionPage = () => {
             <AnswerForm
               key={question.id}
               questionId={question.id}
-              onSubmitted={(content) => setSentAnswer({ questionId: question.id, content })}
+              assignedDate={question.assignedDate}
+              onSubmitted={setSentAnswer}
             />
           )}
         </div>
