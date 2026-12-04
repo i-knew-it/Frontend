@@ -78,6 +78,11 @@ export const useAnswerChat = (answerId: string | null) => {
     const controller = new AbortController()
     abortRef.current = controller
     const requestKey = key
+    let reply = ''
+
+    // 대화를 받는 동안에도 "보내는 중"으로 보이게 먼저 표시 (그동안 다른 질문이 제출되어 사라지는 것 방지)
+    setError(null)
+    setPending({ scope, question: content, reply })
 
     // 저장 여부를 비교할 기준(보내기 전의 내 질문 수)은 확실한 값이어야 함. 대화를 아직 못 받았다면 먼저 받고, 못 받으면 보내지 않음
     let before = queryClient.getQueryData<ChatHistoryResponse>(requestKey)
@@ -86,15 +91,12 @@ export const useAnswerChat = (answerId: string | null) => {
         before = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
       } catch {
         sendingRef.current = false
+        setPending((old) => (old && old.scope === scope ? null : old))
         setError({ scope, message: '대화를 불러오지 못해 보내지 못했어요. 잠시 후 다시 시도해 주세요.', limitReached: false })
         return true
       }
     }
     const askedBefore = countUserMessages(before)
-    let reply = ''
-
-    setError(null)
-    setPending({ scope, question: content, reply })
 
     try {
       const saved = await streamChatMessage(id, content, {

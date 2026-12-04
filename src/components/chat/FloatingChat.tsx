@@ -192,11 +192,12 @@ const FloatingChat = () => {
                     </>
                   )}
 
-                  {error && (
+                  {/* 저장 여부를 확인하지 못한 말이 있으면 오류 문구가 없어도(다른 답변에서 돌아온 경우 등) 확인 버튼을 보여 줌 */}
+                  {(error || needsCheck) && (
                     <ChatBubble role="ai">
                       <div className="grid gap-2">
                         <p role="alert" className="text-destructive">
-                          {error.message}
+                          {error?.message ?? '이전 질문이 저장됐는지 확인하지 못했어요. 확인한 뒤 다시 보내 주세요.'}
                         </p>
                         {needsCheck && (
                           <Button type="button" variant="outline" className="w-fit" disabled={isVerifying} onClick={() => void handleVerify()}>
