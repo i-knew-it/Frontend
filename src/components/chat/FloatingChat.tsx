@@ -4,11 +4,11 @@ import Spinner from '@/components/common/Spinner'
 import QuestionError from '@/components/question/QuestionError'
 import { Button } from '@/components/ui/button'
 import { CHAT_MESSAGE_LIMIT, CHAT_MESSAGE_MAX_LENGTH } from '@/constants/chat'
-import { useAnswerChat } from '@/hooks/useAnswerChat'
+import { useChat } from '@/hooks/useChat'
 import { useChatContextStore } from '@/stores/chatContextStore'
 
 // 모든 로그인 화면에서 언제든 열 수 있는 AI 채팅 (오른쪽 아래 동그란 버튼)
-// 피드백 화면에서 열면 그 답변을 AI가 알고 있는 상태로 대화하고, 그 외 화면의 자유 채팅은 백엔드가 준비되면 연결함
+// 피드백 화면에서 열면 그 답변을 AI가 알고 있는 상태로 대화하고(5회), 그 외 화면에서는 자유롭게 대화함(하루 30회)
 const FloatingChat = () => {
   const answerId = useChatContextStore((state) => state.answerId)
   const hasBottomInput = useChatContextStore((state) => state.hasBottomInput)
@@ -22,13 +22,15 @@ const FloatingChat = () => {
   const bottomRef = useRef<HTMLDivElement>(null)
 
   // 대화는 창을 닫아도 이어서 받아야 해서, 창이 아니라 이 컴포넌트가 들고 있음
-  const { history, pending, error, needsCheck, isSending, send, verify } = useAnswerChat(answerId)
+  const { history, pending, error, needsCheck, isSending, send, verify } = useChat(answerId)
   const [isVerifying, setIsVerifying] = useState(false)
   const dialogRef = useRef<HTMLElement>(null)
 
   const messages = history.data?.messages ?? []
   const askedCount = messages.filter((message) => message.role === 'user').length
-  const limitReached = askedCount >= CHAT_MESSAGE_LIMIT || !!error?.limitReached
+  const isFree = answerId === null
+  // 답변 채팅은 질문 5회까지. 자유 채팅은 하루 횟수를 서버가 세므로 초과 응답을 받았을 때만 막음
+  const limitReached = (!isFree && askedCount >= CHAT_MESSAGE_LIMIT) || !!error?.limitReached
   const remaining = Math.max(CHAT_MESSAGE_LIMIT - askedCount, 0)
   const input = draft.answerId === answerId ? draft.text : ''
   const setInput = (update: string | ((current: string) => string)) =>
@@ -150,23 +152,18 @@ const FloatingChat = () => {
             </header>
 
             <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-6 pb-3">
-              {!answerId && (
-                <ChatBubble role="ai">
-                  <p>
-                    오늘의 질문에 답하고 AI 피드백이 나오면, 그 화면에서 답변에 대해 궁금한 점을 물어볼 수 있어요. 자유롭게 묻는 채팅은 곧 열려요.
-                  </p>
-                </ChatBubble>
-              )}
-
-              {answerId && (
-                <>
+              <>
                   {history.isPending && <p className="text-sm text-muted-foreground">대화를 불러오는 중…</p>}
 
                   {history.isError && <QuestionError error={history.error} onRetry={() => void history.refetch()} />}
 
                   {history.isSuccess && messages.length === 0 && !pending && (
                     <ChatBubble role="ai">
-                      <p>내 답변과 피드백에 대해 궁금한 점을 물어보세요. 예를 들어 "왜 틀렸어?", "이 개념 더 설명해 줘"처럼요.</p>
+                      {isFree ? (
+                        <p>공부하다 궁금한 점을 자유롭게 물어보세요. 오늘의 질문에 답한 뒤에는 피드백 화면에서 내 답변에 대해서도 물어볼 수 있어요.</p>
+                      ) : (
+                        <p>내 답변과 피드백에 대해 궁금한 점을 물어보세요. 예를 들어 "왜 틀렸어?", "이 개념 더 설명해 줘"처럼요.</p>
+                      )}
                     </ChatBubble>
                   )}
 
@@ -207,14 +204,12 @@ const FloatingChat = () => {
                       </div>
                     </ChatBubble>
                   )}
-                </>
-              )}
+              </>
 
               <div ref={bottomRef} />
             </div>
 
-            {answerId && (
-              <form className="grid gap-2 px-6 pt-3 pb-6" onSubmit={(e) => void handleSubmit(e)}>
+            <form className="grid gap-2 px-6 pt-3 pb-6" onSubmit={(e) => void handleSubmit(e)}>
                 {/* 화면 낭독기용 진행 안내 (답이 한 글자씩 오는 동안 계속 읽지 않도록 이 문장만 알려 줌) */}
                 <p role="status" className="sr-only">
                   {isSending ? 'AI가 답변을 쓰고 있어요.' : ''}
@@ -230,12 +225,18 @@ const FloatingChat = () => {
                   maxLength={CHAT_MESSAGE_MAX_LENGTH}
                   disabled={limitReached}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder={limitReached ? '최대 대화 횟수에 도달했어요' : '궁금한 점을 물어보세요.'}
+                  placeholder={limitReached ? (isFree ? '오늘 채팅 횟수를 모두 사용했어요' : '최대 대화 횟수에 도달했어요') : '궁금한 점을 물어보세요.'}
                   className="w-full resize-none rounded-2xl border border-input bg-input/30 px-4 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">
-                    {limitReached ? '최대 대화 횟수에 도달했어요' : `남은 질문 ${remaining}회`}
+                    {limitReached
+                      ? isFree
+                        ? '오늘 채팅 횟수를 모두 사용했어요'
+                        : '최대 대화 횟수에 도달했어요'
+                      : isFree
+                        ? '하루 30회까지 물어볼 수 있어요'
+                        : `남은 질문 ${remaining}회`}
                   </p>
                   <Button type="submit" size="lg" disabled={isSending || limitReached || needsCheck || input.trim().length === 0}>
                     {isSending ? (
@@ -248,8 +249,7 @@ const FloatingChat = () => {
                     )}
                   </Button>
                 </div>
-              </form>
-            )}
+            </form>
           </section>
         </div>
       )}

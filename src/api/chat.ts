@@ -17,10 +17,19 @@ export class ChatStreamError extends Error {
   }
 }
 
-// 이 답변과 나눈 이전 대화 (닫았다 다시 열어도 서버에 저장돼 있음)
-export const getChatHistory = async (answerId: string, signal?: AbortSignal): Promise<ChatHistoryResponse> => {
-  const res = await apiClient.get<ChatHistoryResponse>(`/answers/${encodeURIComponent(answerId)}/chat`, { signal })
-  return res.data
+// 채팅 주소. answerId가 있으면 그 답변에 대한 채팅, null이면 자유 채팅 (사용자당 대화 하나)
+const chatPath = (answerId: string | null) => (answerId ? `/answers/${encodeURIComponent(answerId)}/chat` : '/chat')
+
+// 서버는 role을 대문자(USER, ASSISTANT)로 내려 주므로 화면에서 쓰는 소문자로 맞춤
+const normalizeMessage = (message: ChatMessage): ChatMessage => ({
+  ...message,
+  role: String(message.role).toLowerCase() === 'user' ? 'user' : 'assistant',
+})
+
+// 이전 대화 (닫았다 다시 열어도 서버에 저장돼 있음. 자유 채팅은 최근 50개)
+export const getChatHistory = async (answerId: string | null, signal?: AbortSignal): Promise<ChatHistoryResponse> => {
+  const res = await apiClient.get<ChatHistoryResponse>(chatPath(answerId), { signal })
+  return { messages: res.data.messages.map(normalizeMessage) }
 }
 
 interface StreamOptions {
@@ -32,17 +41,17 @@ interface StreamOptions {
 // 스트림이 done 없이 끝났을 때의 코드 (서버에는 저장됐을 수 있어서 호출하는 쪽이 대화를 다시 받아 확인해야 함)
 export const STREAM_INCOMPLETE = 'STREAM_INCOMPLETE'
 
-// 답변에 대해 AI와 대화하고, AI의 답을 스트리밍으로 받음 (AI가 질문·답변·피드백을 읽고 답함)
+// AI와 대화하고, AI의 답을 스트리밍으로 받음. answerId가 있으면 AI가 그 답변·피드백을 읽고 답하고, null이면 자유 채팅
 // 끝나면 저장된 AI 메시지를 돌려줌. 서버가 done에 메시지를 담아 주지 않는 형식이면 null (호출하는 쪽이 대화를 다시 받아 맞춤)
 // 응답이 text/event-stream이고 POST라서 axios·EventSource는 못 쓰고 fetch로 직접 읽음
 // 스트림이 시작되기 전의 실패는 JSON 에러: 400 VALIDATION_ERROR, 403 FORBIDDEN, 409 FEEDBACK_NOT_READY·CHAT_LIMIT_EXCEEDED,
-// 429 TOO_MANY_REQUESTS(이미 진행 중인 대화가 있음), 503 AI_CHAT_FAILED(서버가 바쁨). 시작된 뒤의 실패는 error 이벤트
+// 429 TOO_MANY_REQUESTS(이미 진행 중인 대화가 있음)·CHAT_DAILY_LIMIT_EXCEEDED(자유 채팅 하루 횟수 초과), 503 AI_CHAT_FAILED(서버가 바쁨). 시작된 뒤의 실패는 error 이벤트
 export const streamChatMessage = async (
-  answerId: string,
+  answerId: string | null,
   content: string,
   { signal, onToken }: StreamOptions,
 ): Promise<ChatMessage | null> => {
-  const url = `${baseURL}/answers/${encodeURIComponent(answerId)}/chat`
+  const url = `${baseURL}${chatPath(answerId)}`
   const startUserId = useAuthStore.getState().user?.id
 
   const send = (token: string | null) =>
@@ -111,7 +120,7 @@ export const streamChatMessage = async (
       result.finished = true
       // 저장된 AI 메시지가 같이 오면 그대로 씀
       const message = payload as Partial<ChatMessage> | null
-      if (message?.id && message.role && typeof message.content === 'string') result.saved = message as ChatMessage
+      if (message?.id && message.role && typeof message.content === 'string') result.saved = normalizeMessage(message as ChatMessage)
     } else if (kind === 'error') {
       const { code, message } = (payload ?? {}) as ChatErrorEvent
       throw new ChatStreamError(message ?? DEFAULT_ERROR_MESSAGE, code ?? 'AI_CHAT_FAILED')

@@ -4,10 +4,14 @@ import { ChatStreamError, getChatHistory, STREAM_INCOMPLETE, streamChatMessage }
 import { useAuthStore } from '@/stores/authStore'
 import type { ChatHistoryResponse } from '@/types/chat'
 
+// 자유 채팅에서 서버가 한 번에 주는 대화 수
+const FREE_HISTORY_SIZE = 50
 const DEFAULT_ERROR_MESSAGE = '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
 
 // 사용자 ID를 키에 넣어, 다른 계정의 대화가 섞이지 않게 함
-export const chatKey = (answerId: string, userId: string | undefined) => ['answers', answerId, 'chat', userId]
+// answerId가 null이면 자유 채팅
+export const chatKey = (answerId: string | null, userId: string | undefined) =>
+  answerId ? ['answers', answerId, 'chat', userId] : ['chat', userId]
 
 // 지금 보내서 답을 받고 있는 차례. scope는 "어느 계정의 어느 답변"인지 (다른 답변·계정으로 바뀌면 보여 주지 않음)
 interface PendingChat {
@@ -20,29 +24,35 @@ interface PendingChat {
 interface UnsureChat {
   scope: string
   content: string
-  askedBefore: number
+  baseline: Baseline
+}
+
+// 말을 보내기 전 대화의 모습 (저장됐는지 비교하는 기준)
+interface Baseline {
+  asked: number
+  size: number
+  lastId: string | undefined
 }
 
 interface ChatError {
   scope: string
   message: string
-  // 질문 횟수를 다 쓴 경우 (서버가 알려 줌)
+  // 질문 횟수를 다 쓴 경우 (서버가 알려 줌. 답변 채팅은 5회, 자유 채팅은 하루 30회)
   limitReached: boolean
 }
 
-// 답변에 대해 AI와 나누는 대화 (이전 대화 조회 + 말 보내고 답 받기)
-// answerId가 null이면 아직 맥락이 없는 화면이라 아무것도 하지 않음
-export const useAnswerChat = (answerId: string | null) => {
+// AI와 나누는 대화 (이전 대화 조회 + 말 보내고 답 받기)
+// answerId가 있으면 그 답변에 대한 채팅, null이면 자유 채팅
+export const useChat = (answerId: string | null) => {
   const queryClient = useQueryClient()
   const userId = useAuthStore((state) => state.user?.id)
-  const id = answerId ?? ''
-  const key = chatKey(id, userId)
-  const scope = `${userId ?? ''}:${id}`
+  const key = chatKey(answerId, userId)
+  const scope = `${userId ?? ''}:${answerId ?? 'free'}`
 
   const history = useQuery({
     queryKey: key,
-    queryFn: ({ signal }) => getChatHistory(id, signal),
-    enabled: !!userId && !!id,
+    queryFn: ({ signal }) => getChatHistory(answerId, signal),
+    enabled: !!userId,
   })
 
   const [pendingState, setPending] = useState<PendingChat | null>(null)
@@ -69,10 +79,24 @@ export const useAnswerChat = (answerId: string | null) => {
   const countUserMessages = (data: ChatHistoryResponse | undefined) =>
     data?.messages.filter((message) => message.role === 'user').length ?? 0
 
+  // 보낸 말이 서버에 저장됐는지. 내 질문 수가 늘었으면 저장된 것
+  // 자유 채팅은 최근 50개만 받아 와서 가득 찬 뒤에는 수가 늘지 않으므로, 끝이 같은 말·AI 답으로 바뀌었는지도 봄
+  const toBaseline = (data: ChatHistoryResponse): Baseline => ({
+    asked: countUserMessages(data),
+    size: data.messages.length,
+    lastId: data.messages.at(-1)?.id,
+  })
+  const wasSaved = (fresh: ChatHistoryResponse, baseline: Baseline, content: string) => {
+    if (countUserMessages(fresh) > baseline.asked) return true
+    if (answerId || baseline.size < FREE_HISTORY_SIZE) return false
+    const [mine, reply] = fresh.messages.slice(-2)
+    return mine?.role === 'user' && mine.content === content && reply?.role === 'assistant' && reply.id !== baseline.lastId
+  }
+
   // 말을 보내고 답을 받아 옴. 실패해서 입력창에 글을 되돌려 줘야 하면 true
   const send = async (content: string): Promise<boolean> => {
     // 이전 말이 저장됐는지 확인되기 전에는 보내지 않음 (같은 말이 중복 저장되어 횟수가 더 소모되는 것 방지)
-    if (!userId || !id || sendingRef.current || unsure) return false
+    if (!userId || sendingRef.current || unsure) return false
     sendingRef.current = true
 
     const controller = new AbortController()
@@ -88,7 +112,7 @@ export const useAnswerChat = (answerId: string | null) => {
     let before = queryClient.getQueryData<ChatHistoryResponse>(requestKey)
     if (!before) {
       try {
-        before = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
+        before = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(answerId, signal), staleTime: 0 })
       } catch {
         sendingRef.current = false
         setPending((old) => (old && old.scope === scope ? null : old))
@@ -96,10 +120,10 @@ export const useAnswerChat = (answerId: string | null) => {
         return true
       }
     }
-    const askedBefore = countUserMessages(before)
+    const baseline = toBaseline(before ?? { messages: [] })
 
     try {
-      const saved = await streamChatMessage(id, content, {
+      const saved = await streamChatMessage(answerId, content, {
         signal: controller.signal,
         onToken: (text) => {
           reply += text
@@ -129,20 +153,26 @@ export const useAnswerChat = (answerId: string | null) => {
       if (e instanceof ChatStreamError && e.code === STREAM_INCOMPLETE) {
         let fresh: ChatHistoryResponse
         try {
-          fresh = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
+          fresh = await queryClient.fetchQuery({ queryKey: requestKey, queryFn: ({ signal }) => getChatHistory(answerId, signal), staleTime: 0 })
         } catch {
           // 확인하지 못했으니 "저장 안 됨"이 아니라 "알 수 없음". 확인되기 전에는 다시 보내지 못하게 함
-          setUnsureMap((old) => ({ ...old, [scope]: { scope, content, askedBefore } }))
+          setUnsureMap((old) => ({ ...old, [scope]: { scope, content, baseline } }))
           setError({ scope, message: '답변이 끊겼고 대화를 확인하지 못했어요. 확인한 뒤 다시 보내 주세요.', limitReached: false })
           return false
         }
-        if (countUserMessages(fresh) > askedBefore) return false
+        if (wasSaved(fresh, baseline, content)) return false
       }
 
+      const code = e instanceof ChatStreamError ? e.code : undefined
+      const daily = code === 'CHAT_DAILY_LIMIT_EXCEEDED'
       setError({
         scope,
-        message: e instanceof ChatStreamError ? e.message : DEFAULT_ERROR_MESSAGE,
-        limitReached: e instanceof ChatStreamError && e.code === 'CHAT_LIMIT_EXCEEDED',
+        message: daily
+          ? '오늘 사용할 수 있는 채팅 횟수를 모두 사용했어요. 내일 다시 이용해 주세요.'
+          : e instanceof ChatStreamError
+            ? e.message
+            : DEFAULT_ERROR_MESSAGE,
+        limitReached: code === 'CHAT_LIMIT_EXCEEDED' || daily,
       })
       return true
     } finally {
@@ -160,11 +190,11 @@ export const useAnswerChat = (answerId: string | null) => {
     const current = unsure
     if (!current) return null
     try {
-      const fresh = await queryClient.fetchQuery({ queryKey: key, queryFn: ({ signal }) => getChatHistory(id, signal), staleTime: 0 })
+      const fresh = await queryClient.fetchQuery({ queryKey: key, queryFn: ({ signal }) => getChatHistory(answerId, signal), staleTime: 0 })
       // 확인하는 동안 다른 답변으로 옮겨 갔더라도, 이 확인이 시작된 답변의 상태만 지움
       clearUnsure(current.scope)
       setError((old) => (old?.scope === current.scope ? null : old))
-      return countUserMessages(fresh) > current.askedBefore ? null : current.content
+      return wasSaved(fresh, current.baseline, current.content) ? null : current.content
     } catch {
       setError({ scope: current.scope, message: '대화를 확인하지 못했어요. 잠시 후 다시 확인해 주세요.', limitReached: false })
       return null
