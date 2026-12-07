@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import axios from 'axios'
-import { useAuthStore } from '@/stores/authStore'
+import { useAuthStore } from '@/features/auth/authStore'
 
 export const queryClient = new QueryClient({
   defaultOptions: {

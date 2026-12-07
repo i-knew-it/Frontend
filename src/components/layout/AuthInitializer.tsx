@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { restoreSession, type RestoreResult } from '@/api/auth'
+import { restoreSession, type RestoreResult } from '@/features/auth/api'
 import { Button } from '@/components/ui/button'
 
 type Status = 'loading' | 'ready' | 'error'

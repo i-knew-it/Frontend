@@ -1,6 +1,6 @@
 import { matchPath, Navigate, Outlet, useLocation } from 'react-router-dom'
-import FloatingChat from '@/components/chat/FloatingChat'
-import { useAuthStore } from '@/stores/authStore'
+import FloatingChat from '@/features/chat/components/FloatingChat'
+import { useAuthStore } from '@/features/auth/authStore'
 
 // 로그인한 사용자만 들어올 수 있는 페이지
 // 토큰이 없으면 /login으로 보냄

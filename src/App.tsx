@@ -3,12 +3,12 @@ import AuthInitializer from '@/components/layout/AuthInitializer'
 import MobileFrame from '@/components/layout/MobileFrame'
 import ProtectedRoute from '@/components/layout/ProtectedRoute'
 import PublicRoute from '@/components/layout/PublicRoute'
-import AuthCallbackPage from '@/pages/auth/AuthCallbackPage'
-import LoginPage from '@/pages/auth/LoginPage'
-import SignUpPage from '@/pages/auth/SignUpPage'
-import OnboardingPage from '@/pages/onboarding/OnboardingPage'
-import HomePage from '@/pages/home/HomePage'
-import TodayQuestionPage from '@/pages/question/TodayQuestionPage'
+import AuthCallbackPage from '@/features/auth/pages/AuthCallbackPage'
+import LoginPage from '@/features/auth/pages/LoginPage'
+import SignUpPage from '@/features/auth/pages/SignUpPage'
+import OnboardingPage from '@/features/onboarding/pages/OnboardingPage'
+import HomePage from '@/features/home/pages/HomePage'
+import TodayQuestionPage from '@/features/question/pages/TodayQuestionPage'
 
 const App = () => {
   return (
