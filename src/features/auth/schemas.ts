@@ -51,5 +51,20 @@ export const signupSchema = z
     path: ['passwordConfirm'],
   })
 
+export const forgotPasswordSchema = z.object({ email })
+
+// 새 비밀번호도 가입 때와 같은 규칙
+export const resetPasswordSchema = z
+  .object({
+    newPassword: password,
+    newPasswordConfirm: z.string().min(1, '비밀번호를 한 번 더 입력해 주세요.'),
+  })
+  .refine((data) => data.newPassword === data.newPasswordConfirm, {
+    message: '비밀번호가 일치하지 않아요.',
+    path: ['newPasswordConfirm'],
+  })
+
 export type LoginForm = z.infer<typeof loginSchema>
 export type SignupForm = z.infer<typeof signupSchema>
+export type ForgotPasswordForm = z.infer<typeof forgotPasswordSchema>
+export type ResetPasswordForm = z.infer<typeof resetPasswordSchema>
