@@ -55,9 +55,12 @@ export interface ResetPasswordRequest {
 // 400 INVALID_RESET_TOKEN: 링크가 만료됐거나 이미 사용됨(링크가 새로 필요함)
 // 400 VALIDATION_ERROR: 비밀번호 규칙 위반·확인 불일치(링크는 그대로 유효해서 다시 입력하면 됨)
 // 성공하면 서버가 모든 기기의 Refresh Token을 지우므로, 이 기기의 로그인 상태도 같이 비움 (자동 로그인은 안 됨)
+// 단, 요청하는 사이 로그아웃·다른 계정 로그인이 있었다면 지금 세션은 건드리지 않음 (요청 때와 같은 사용자일 때만 비움)
 export const resetPassword = async (body: ResetPasswordRequest): Promise<void> => {
+  const startUserId = useAuthStore.getState().user?.id
   await apiClient.post('/auth/password/reset', body)
-  useAuthStore.getState().clearAuth()
+  const { user, clearAuth } = useAuthStore.getState()
+  if (user?.id === startUserId) clearAuth()
 }
 
 // 서버에서 Refresh Token을 지운 뒤에만 이 기기에서도 로그아웃 처리
