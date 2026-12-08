@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { completeAnswer, getFeedback, retryFeedback } from '@/features/answer/api'
 import { useAuthStore } from '@/features/auth/authStore'
+import { TODAY_QUESTION_KEY } from '@/features/question/queryKeys'
 import type { FeedbackResponse } from '@/features/answer/types'
 
 // 분석 중(PENDING)일 때 결과를 다시 확인하는 간격
@@ -39,7 +40,7 @@ export const useRetryFeedback = (answerId: string) => {
     // 이미 다시 분석 중이거나 횟수를 다 쓴 경우 등: 최신 상태를 다시 받아 화면을 맞춤
     onError: () => void queryClient.invalidateQueries({ queryKey: key }),
     // 오늘의 질문 응답에도 피드백 상태가 들어 있어서 함께 새로 받음
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['questions', 'today'] }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: TODAY_QUESTION_KEY }),
   })
 }
 
@@ -58,7 +59,6 @@ export const useCompleteLearning = (answerId: string) => {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: key })
       // 오늘의 질문 응답에도 완료 여부가 들어 있음
-      void queryClient.invalidateQueries({ queryKey: ['questions', 'today'] })
-    },
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUESTION_KEY })    },
   })
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { completeOnboarding } from '@/features/onboarding/api'
-import FormError from '@/features/auth/components/FormError'
+import FormError from '@/components/common/FormError'
 import OptionButton from '@/features/onboarding/components/OptionButton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'

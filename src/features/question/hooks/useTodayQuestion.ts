@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { getTodayQuestion } from '@/features/question/api'
 import { useToday } from '@/features/question/hooks/useToday'
+import { todayQuestionKey } from '@/features/question/queryKeys'
 import { useAuthStore } from '@/features/auth/authStore'
 
 // 홈 카드와 질문 화면이 같은 데이터를 공유 (한 번 받으면 화면을 옮겨도 다시 부르지 않음)
@@ -14,7 +15,7 @@ export const useTodayQuestion = () => {
   const today = useToday(timezone)
 
   return useQuery({
-    queryKey: ['questions', 'today', userId, today],
+    queryKey: todayQuestionKey(userId, today),
     queryFn: ({ signal }) => getTodayQuestion(signal),
     enabled: !!userId,
     // 같은 날 안에서는 바뀌지 않는 질문이라 자주 다시 받을 필요 없음
