@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { restoreSession, type RestoreResult } from '@/features/auth/api'
 import { Button } from '@/components/ui/button'
+import { DEFAULT_ERROR_MESSAGE } from '@/utils/apiError'
 
 type Status = 'loading' | 'ready' | 'error'
 
@@ -27,9 +28,7 @@ const AuthInitializer = ({ children }: { children: ReactNode }) => {
   if (status === 'error') {
     return (
       <div className="flex min-h-svh flex-col items-center justify-center gap-4 p-6 text-center">
-        <p className="text-muted-foreground">
-          서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.
-        </p>
+        <p className="text-muted-foreground">{DEFAULT_ERROR_MESSAGE}</p>
         <Button onClick={handleRetry}>다시 시도</Button>
       </div>
     )

@@ -2,9 +2,9 @@ import { apiClient, refreshAccessToken } from '@/api/client'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { ChatErrorEvent, ChatHistoryResponse, ChatMessage, ChatTokenEvent } from '@/features/chat/types'
 import { createSseParser } from '@/features/chat/sse'
+import { DEFAULT_ERROR_MESSAGE } from '@/utils/apiError'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL
-const DEFAULT_ERROR_MESSAGE = '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
 
 // 채팅 요청이 실패한 이유. code는 서버 에러 코드(CHAT_LIMIT_EXCEEDED, AI_CHAT_FAILED 등)
 export class ChatStreamError extends Error {
