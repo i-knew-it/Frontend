@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { completeAnswer, editAnswer, getFeedback, retryFeedback } from '@/features/answer/api'
 import { useAuthStore } from '@/features/auth/authStore'
 import { ME_KEY } from '@/features/auth/hooks/useMe'
+import { useChatContextStore } from '@/features/chat/chatContextStore'
 import { chatKey } from '@/features/chat/hooks/useChat'
+import type { ChatHistoryResponse } from '@/features/chat/types'
 import { TODAY_QUESTION_KEY } from '@/features/question/queryKeys'
 import type { FeedbackResponse } from '@/features/answer/types'
 
@@ -59,13 +61,21 @@ export const useEditAnswer = (answerId: string) => {
     onSuccess: async (data) => {
       await queryClient.cancelQueries({ queryKey: key })
       queryClient.setQueryData(key, data)
-      // 서버가 이 답변의 AI 채팅을 지우므로 화면의 옛 대화도 버림
-      void queryClient.invalidateQueries({ queryKey: chatKey(answerId, userId) })
+      // 서버가 이 답변의 AI 채팅을 지우므로 화면의 옛 대화도 바로 비움 (다시 받기에 실패해도 옛 대화가 남지 않게)
+      // 진행 중인 대화 조회가 늦게 도착해 되살리지 못하게 먼저 취소
+      await queryClient.cancelQueries({ queryKey: chatKey(answerId, userId) })
+      queryClient.setQueryData<ChatHistoryResponse>(chatKey(answerId, userId), { messages: [] })
+      // 지워진 대화에 묶인 전송 상태(저장 여부 불확실 등)도 버리게 알림
+      useChatContextStore.getState().resetAnswerChat(answerId)
     },
     // 이미 학습을 완료한 경우 등: 최신 상태를 다시 받아 화면을 맞춤
     onError: () => void queryClient.invalidateQueries({ queryKey: key }),
-    // 오늘의 질문 응답에도 피드백 상태가 들어 있어서 함께 새로 받음
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: TODAY_QUESTION_KEY }),
+    onSettled: () => {
+      // 오늘의 질문 응답에도 피드백 상태가 들어 있어서 함께 새로 받음
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUESTION_KEY })
+      // 응답을 못 받았어도 서버에서는 수정되어 대화가 지워졌을 수 있으니, 성공·실패와 상관없이 최신 대화로 맞춤
+      void queryClient.invalidateQueries({ queryKey: chatKey(answerId, userId) })
+    },
   })
 }
 
