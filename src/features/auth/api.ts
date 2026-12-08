@@ -38,6 +38,31 @@ export const signup = async (body: SignupRequest): Promise<AuthResponse> => {
   return res.data
 }
 
+// 비밀번호 재설정 메일 요청. 가입된 이메일이든 아니든 항상 200(본문 없음)이라 가입 여부는 알 수 없음
+// 400 VALIDATION_ERROR: 이메일 형식, 429 TOO_MANY_REQUESTS: 같은 이메일로 1시간에 3회 초과 (Retry-After 헤더에 남은 초)
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  await apiClient.post('/auth/password/forgot', { email })
+}
+
+export interface ResetPasswordRequest {
+  // 메일 링크(/reset-password?token=...)의 token
+  token: string
+  newPassword: string
+  newPasswordConfirm: string
+}
+
+// 새 비밀번호 설정 (링크는 30분 유효, 1회용)
+// 400 INVALID_RESET_TOKEN: 링크가 만료됐거나 이미 사용됨(링크가 새로 필요함)
+// 400 VALIDATION_ERROR: 비밀번호 규칙 위반·확인 불일치(링크는 그대로 유효해서 다시 입력하면 됨)
+// 성공하면 서버가 모든 기기의 Refresh Token을 지우므로, 이 기기의 로그인 상태도 같이 비움 (자동 로그인은 안 됨)
+// 단, 요청하는 사이 로그아웃·다른 계정 로그인이 있었다면 지금 세션은 건드리지 않음 (요청 때와 같은 사용자일 때만 비움)
+export const resetPassword = async (body: ResetPasswordRequest): Promise<void> => {
+  const startUserId = useAuthStore.getState().user?.id
+  await apiClient.post('/auth/password/reset', body)
+  const { user, clearAuth } = useAuthStore.getState()
+  if (user?.id === startUserId) clearAuth()
+}
+
 // 서버에서 Refresh Token을 지운 뒤에만 이 기기에서도 로그아웃 처리
 // (요청이 실패했는데 화면만 로그아웃하면, 쿠키가 살아 있어 새로고침 시 다시 로그인됨)
 // 실패하면 에러를 던지므로 호출하는 쪽에서 안내·재시도를 처리

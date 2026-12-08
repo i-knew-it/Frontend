@@ -29,6 +29,9 @@ const LoginPage = () => {
       : OAUTH_ERROR_MESSAGES.OAUTH_FAILED
     : null
 
+  // 비밀번호 재설정을 마치고 돌아온 경우 (/login?reset=1)
+  const justReset = searchParams.get('reset') === '1'
+
   const [serverError, setServerError] = useState<string | null>(null)
 
   const {
@@ -51,6 +54,11 @@ const LoginPage = () => {
   return (
     <AuthLayout title="로그인" description="오늘의 질문이 기다리고 있어요.">
       <form className="grid gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+        {justReset && (
+          <p role="status" className="rounded-2xl bg-muted px-4 py-3 text-sm">
+            비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.
+          </p>
+        )}
         <FormError message={serverError ?? oauthError} />
         <FormField
           id="email"
@@ -69,6 +77,11 @@ const LoginPage = () => {
           error={errors.password?.message}
           {...register('password')}
         />
+        <div className="-mt-2 text-right">
+          <Link to="/forgot-password" className="text-sm text-muted-foreground underline underline-offset-4">
+            비밀번호를 잊으셨나요?
+          </Link>
+        </div>
         <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
           {isSubmitting ? '로그인 중…' : '로그인'}
         </Button>

@@ -4,7 +4,9 @@ import MobileFrame from '@/components/layout/MobileFrame'
 import ProtectedRoute from '@/components/layout/ProtectedRoute'
 import PublicRoute from '@/components/layout/PublicRoute'
 import AuthCallbackPage from '@/features/auth/pages/AuthCallbackPage'
+import ForgotPasswordPage from '@/features/auth/pages/ForgotPasswordPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
+import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage'
 import SignUpPage from '@/features/auth/pages/SignUpPage'
 import OnboardingPage from '@/features/onboarding/pages/OnboardingPage'
 import HomePage from '@/features/home/pages/HomePage'
@@ -33,6 +35,10 @@ const App = () => {
 
             {/* 소셜 로그인 후 돌아오는 화면 (로그인 여부와 상관없이 들어올 수 있어야 함) */}
             <Route path="/auth/callback" element={<AuthCallbackPage />} />
+
+            {/* 비밀번호 찾기·재설정 화면 (메일 링크를 로그인한 상태로 열 수도 있고, 링크가 만료되면 찾기 화면으로 안내하므로 둘 다 막히면 안 됨) */}
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
 
             {/* 그 외 주소는 /home으로 (로그인 안 했으면 다시 /login으로 감) */}
             <Route path="*" element={<Navigate to="/home" replace />} />
