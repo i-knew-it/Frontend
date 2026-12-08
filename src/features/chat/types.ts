@@ -1,6 +1,6 @@
 export type ChatRole = 'user' | 'assistant'
 
-// 서버가 저장한 대화 메시지 (백엔드 ChatMessageResponse. role은 대문자로 내려와서 api/chat.ts에서 소문자로 바꿈)
+// 서버가 저장한 대화 메시지 (백엔드 ChatMessageResponse. role은 대문자로 내려와서 features/chat/api.ts에서 소문자로 바꿈)
 export interface ChatMessage {
   id: string
   role: ChatRole

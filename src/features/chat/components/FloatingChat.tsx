@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import ChatBubble from '@/features/chat/components/ChatBubble'
 import Spinner from '@/components/common/Spinner'
-import QuestionError from '@/components/common/QuestionError'
+import ErrorRetry from '@/components/common/ErrorRetry'
 import { Button } from '@/components/ui/button'
 import { CHAT_MESSAGE_LIMIT, CHAT_MESSAGE_MAX_LENGTH } from '@/features/chat/constants'
 import { useChat } from '@/features/chat/hooks/useChat'
@@ -155,7 +155,7 @@ const FloatingChat = () => {
               <>
                   {history.isPending && <p className="text-sm text-muted-foreground">대화를 불러오는 중…</p>}
 
-                  {history.isError && <QuestionError error={history.error} onRetry={() => void history.refetch()} />}
+                  {history.isError && <ErrorRetry error={history.error} onRetry={() => void history.refetch()} />}
 
                   {history.isSuccess && messages.length === 0 && !pending && (
                     <ChatBubble role="ai">

@@ -1,4 +1,4 @@
-import FormError from '@/features/auth/components/FormError'
+import FormError from '@/components/common/FormError'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
 import { useCompleteLearning } from '@/features/answer/hooks/useAnswerFeedback'

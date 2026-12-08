@@ -1,3 +1,5 @@
+import type { Streak } from '@/features/auth/types'
+
 // 백엔드 FeedbackStatus: AI 피드백 생성 상태 (학습 완료 여부와는 별개)
 // PENDING: 분석 중 / COMPLETED: 피드백 생성 완료 / FAILED: 분석 실패 (답변은 남아 있고 다시 시도 가능)
 export type FeedbackStatus = 'PENDING' | 'COMPLETED' | 'FAILED'
@@ -23,16 +25,6 @@ export interface AnswerResponse {
 
 // 백엔드 AnswerStatus: 학습 진행 상태 (피드백 생성 상태 FeedbackStatus와는 별개)
 export type AnswerStatus = 'SUBMITTED' | 'FEEDBACK_READY' | 'COMPLETED'
-
-// 연속 학습(스트릭) (백엔드 StreakResponse)
-export interface Streak {
-  // 지금 이어지고 있는 연속 일수
-  current: number
-  // 최장 기록
-  longest: number
-  // 오늘 학습을 완료했는지
-  learnedToday: boolean
-}
 
 // POST /answers/:answerId/complete 응답
 export interface CompleteResponse {

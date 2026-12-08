@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { logout } from '@/features/auth/api'
-import FormError from '@/features/auth/components/FormError'
+import FormError from '@/components/common/FormError'
 import StreakCard from '@/features/home/components/StreakCard'
 import TodayQuestionCard from '@/features/home/components/TodayQuestionCard'
 import { Button } from '@/components/ui/button'

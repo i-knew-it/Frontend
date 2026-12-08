@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { submitAnswer } from '@/features/answer/api'
-import FormError from '@/features/auth/components/FormError'
+import FormError from '@/components/common/FormError'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/features/auth/authStore'
+import { TODAY_QUESTION_KEY } from '@/features/question/queryKeys'
 import type { TodayQuestion } from '@/features/question/types'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -41,13 +42,13 @@ const AnswerForm = ({ questionId, assignedDate, onSubmitted }: AnswerFormProps) 
     onSuccess: ({ answerId, feedbackStatus }, variables) => {
       // 서버에서 다시 받기 전에 먼저 "답변함"으로 바꿔서, 입력창이 사라지고 분석 중 말풍선이 바로 나오게 함
       // 제출한 계정의 질문 중, 방금 답변한 (같은 질문·같은 배정일) 아직 답변 전인 항목에만 적용
-      queryClient.setQueriesData<TodayQuestion>({ queryKey: ['questions', 'today', variables.userId] }, (old) =>
+      queryClient.setQueriesData<TodayQuestion>({ queryKey: [...TODAY_QUESTION_KEY, variables.userId] }, (old) =>
         old && old.id === variables.questionId && old.assignedDate === variables.assignedDate && !old.answered
           ? { ...old, answered: true, answerId, feedbackStatus }
           : old,
       )
       onSubmitted({ answerId, content: variables.content })
-      void queryClient.invalidateQueries({ queryKey: ['questions', 'today'] })
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUESTION_KEY })
     },
     // 10자 미만, 오늘 이미 제출 등은 서버 문구를 그대로 보여줌
     onError: (error) => setMessage(getApiErrorMessage(error)),

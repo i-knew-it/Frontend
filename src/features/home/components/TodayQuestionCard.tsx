@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import QuestionError from '@/components/common/QuestionError'
+import ErrorRetry from '@/components/common/ErrorRetry'
 import QuestionMeta from '@/features/question/components/QuestionMeta'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { useTodayQuestion } from '@/features/question/hooks/useTodayQuestion'
@@ -23,7 +23,7 @@ const TodayQuestionCard = () => {
         </div>
       )}
 
-      {isError && <QuestionError error={error} onRetry={() => void refetch()} />}
+      {isError && <ErrorRetry error={error} onRetry={() => void refetch()} />}
 
       {question && (
         <div className="grid gap-4">

@@ -7,12 +7,12 @@ import FeedbackItemList from '@/features/answer/components/FeedbackItemList'
 import HighlightedAnswer from '@/features/answer/components/HighlightedAnswer'
 import LearningComplete from '@/features/answer/components/LearningComplete'
 import AnswerForm from '@/features/answer/components/AnswerForm'
-import QuestionError from '@/components/common/QuestionError'
+import ErrorRetry from '@/components/common/ErrorRetry'
 import QuestionMeta from '@/features/question/components/QuestionMeta'
 import { useAnswerFeedback } from '@/features/answer/hooks/useAnswerFeedback'
 import { useChatContextStore } from '@/features/chat/chatContextStore'
 import { useTodayQuestion } from '@/features/question/hooks/useTodayQuestion'
-import { formatDate } from '@/utils/date'
+import { formatDate } from '@/features/question/date'
 
 // 오늘의 질문 대화 화면 (/question)
 // 질문(AI) → 내 답변 → AI 피드백 순서로 대화처럼 이어짐. 다시 들어와도 서버 데이터로 같은 모습이 됨
@@ -66,7 +66,7 @@ const TodayQuestionPage = () => {
       <div className="flex flex-1 flex-col gap-3 px-6 pb-24">
         {isPending && <p className="text-sm text-muted-foreground">질문을 불러오는 중…</p>}
 
-        {isError && <QuestionError error={error} onRetry={() => void refetch()} />}
+        {isError && <ErrorRetry error={error} onRetry={() => void refetch()} />}
 
         {question && (
           <>
@@ -96,7 +96,7 @@ const TodayQuestionPage = () => {
             {/* 처음 불러오기 실패, 또는 분석 중 확인이 계속 실패하는 경우 (완료·실패 화면은 그대로 둠) */}
             {question.answered && isFeedbackError && (!feedback || feedbackStatus === 'PENDING') && (
               <ChatBubble role="ai">
-                <QuestionError error={feedbackError} onRetry={() => void refetchFeedback()} />
+                <ErrorRetry error={feedbackError} onRetry={() => void refetchFeedback()} />
               </ChatBubble>
             )}
 

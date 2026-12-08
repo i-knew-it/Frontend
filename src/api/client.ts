@@ -1,6 +1,6 @@
 import axios, { CanceledError, type AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { useAuthStore } from '@/features/auth/authStore'
-import { getTokenSubject } from '@/utils/jwt'
+import { getTokenSubject } from '@/features/auth/jwt'
 
 const baseURL = import.meta.env.VITE_API_BASE_URL
 

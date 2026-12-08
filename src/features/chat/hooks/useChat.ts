@@ -3,10 +3,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChatStreamError, getChatHistory, STREAM_INCOMPLETE, streamChatMessage } from '@/features/chat/api'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { ChatHistoryResponse } from '@/features/chat/types'
+import { DEFAULT_ERROR_MESSAGE } from '@/utils/apiError'
 
 // 자유 채팅에서 서버가 한 번에 주는 대화 수
 const FREE_HISTORY_SIZE = 50
-const DEFAULT_ERROR_MESSAGE = '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.'
 
 // 사용자 ID를 키에 넣어, 다른 계정의 대화가 섞이지 않게 함
 // answerId가 null이면 자유 채팅

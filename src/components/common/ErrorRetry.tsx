@@ -1,13 +1,13 @@
 import { Button } from '@/components/ui/button'
 import { getApiErrorMessage } from '@/utils/apiError'
 
-interface QuestionErrorProps {
+interface ErrorRetryProps {
   error: unknown
   onRetry: () => void
 }
 
-// 오늘의 질문을 못 받았을 때 (서버 문구 + 다시 시도)
-const QuestionError = ({ error, onRetry }: QuestionErrorProps) => {
+// 데이터를 못 받았을 때의 오류 안내 (서버 문구 + 다시 시도 버튼)
+const ErrorRetry = ({ error, onRetry }: ErrorRetryProps) => {
   return (
     <div className="grid gap-3">
       <p className="text-sm text-muted-foreground">{getApiErrorMessage(error)}</p>
@@ -18,4 +18,4 @@ const QuestionError = ({ error, onRetry }: QuestionErrorProps) => {
   )
 }
 
-export default QuestionError
+export default ErrorRetry

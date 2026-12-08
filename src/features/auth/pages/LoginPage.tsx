@@ -4,12 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useSearchParams } from 'react-router-dom'
 import { login, saveAuth } from '@/features/auth/api'
 import AuthLayout from '@/features/auth/components/AuthLayout'
-import FormError from '@/features/auth/components/FormError'
+import FormError from '@/components/common/FormError'
 import FormField from '@/features/auth/components/FormField'
 import SocialLoginButtons from '@/features/auth/components/SocialLoginButtons'
 import { Button } from '@/components/ui/button'
 import { getApiErrorMessage } from '@/utils/apiError'
-import { loginSchema, type LoginForm } from './schemas'
+import { loginSchema, type LoginForm } from '@/features/auth/schemas'
 
 // 소셜 로그인 실패 시 백엔드가 /login?error=코드 로 보냄 (안내 문구는 프론트에서 작성)
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {

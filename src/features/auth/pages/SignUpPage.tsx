@@ -4,12 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router-dom'
 import { checkNickname, saveAuth, signup } from '@/features/auth/api'
 import AuthLayout from '@/features/auth/components/AuthLayout'
-import FormError from '@/features/auth/components/FormError'
+import FormError from '@/components/common/FormError'
 import FormField from '@/features/auth/components/FormField'
 import SocialLoginButtons from '@/features/auth/components/SocialLoginButtons'
 import { Button } from '@/components/ui/button'
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError'
-import { signupSchema, type SignupForm } from './schemas'
+import { signupSchema, type SignupForm } from '@/features/auth/schemas'
 
 const SignUpPage = () => {
   const [serverError, setServerError] = useState<string | null>(null)
