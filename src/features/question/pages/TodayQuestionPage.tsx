@@ -7,6 +7,7 @@ import FeedbackItemList from '@/features/answer/components/FeedbackItemList'
 import HighlightedAnswer from '@/features/answer/components/HighlightedAnswer'
 import LearningComplete from '@/features/answer/components/LearningComplete'
 import AnswerForm from '@/features/answer/components/AnswerForm'
+import AnswerEditForm from '@/features/answer/components/AnswerEditForm'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import QuestionMeta from '@/features/question/components/QuestionMeta'
 import { useAnswerFeedback } from '@/features/answer/hooks/useAnswerFeedback'
@@ -41,14 +42,21 @@ const TodayQuestionPage = () => {
   // 화면을 떠나면 해제. 답변 입력창이 떠 있는 동안은 채팅 버튼이 입력창을 가리지 않게 위로 올림
   const chatAnswerId = feedback?.feedbackStatus === 'COMPLETED' ? feedback.answerId : null
   const showsAnswerForm = !!question && !question.answered
+
+  // 답변 수정: 분석이 끝났거나 실패했고(분석 중에는 막음) 학습을 완료하기 전인 답변만 고칠 수 있음
+  // 고치는 중인 답변 ID를 보관해서, 다른 날 답변으로 바뀌어도 수정창이 남아 있지 않게 함
+  const [editingAnswerId, setEditingAnswerId] = useState<string | null>(null)
+  const canEdit = !!feedback && feedbackStatus !== 'PENDING' && !feedback.learningCompleted
+  const showsEditForm = canEdit && !!answerId && editingAnswerId === answerId
+
   useEffect(() => {
     setChatAnswerId(chatAnswerId)
     return () => setChatAnswerId(null)
   }, [chatAnswerId, setChatAnswerId])
   useEffect(() => {
-    setHasBottomInput(showsAnswerForm)
+    setHasBottomInput(showsAnswerForm || showsEditForm)
     return () => setHasBottomInput(false)
-  }, [showsAnswerForm, setHasBottomInput])
+  }, [showsAnswerForm, showsEditForm, setHasBottomInput])
 
   // 새 말풍선이 생기면 맨 아래로 내려서 보여 줌
   useEffect(() => {
@@ -90,6 +98,16 @@ const TodayQuestionPage = () => {
                   <div className="h-4 w-40 animate-pulse rounded-full bg-primary-foreground/30" aria-label="불러오는 중" />
                 )}
               </ChatBubble>
+            )}
+
+            {canEdit && !showsEditForm && (
+              <button
+                type="button"
+                className="-mt-1 self-end text-xs text-muted-foreground underline underline-offset-4"
+                onClick={() => setEditingAnswerId(answerId)}
+              >
+                답변 수정
+              </button>
             )}
 
             {/* AI 피드백 */}
@@ -145,6 +163,18 @@ const TodayQuestionPage = () => {
             questionId={question.id}
             assignedDate={question.assignedDate}
             onSubmitted={setSentAnswer}
+          />
+        </div>
+      )}
+
+      {/* 답변 수정 입력창: 수정하면 분석 중 화면으로 돌아가고 이 창은 닫힘 */}
+      {showsEditForm && feedback && (
+        <div className="sticky bottom-0 bg-background px-6 pt-3 pb-6">
+          <AnswerEditForm
+            key={feedback.answerId}
+            answerId={feedback.answerId}
+            initialContent={feedback.content}
+            onClose={() => setEditingAnswerId(null)}
           />
         </div>
       )}
