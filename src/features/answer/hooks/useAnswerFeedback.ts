@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { completeAnswer, getFeedback, retryFeedback } from '@/features/answer/api'
 import { useAuthStore } from '@/features/auth/authStore'
+import { ME_KEY } from '@/features/auth/hooks/useMe'
 import { TODAY_QUESTION_KEY } from '@/features/question/queryKeys'
 import type { FeedbackResponse } from '@/features/answer/types'
 
@@ -59,6 +60,9 @@ export const useCompleteLearning = (answerId: string) => {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: key })
       // 오늘의 질문 응답에도 완료 여부가 들어 있음
-      void queryClient.invalidateQueries({ queryKey: TODAY_QUESTION_KEY })    },
+      void queryClient.invalidateQueries({ queryKey: TODAY_QUESTION_KEY })
+      // 학습을 마치면 연속 학습 일수가 바뀜
+      void queryClient.invalidateQueries({ queryKey: ME_KEY })
+    },
   })
 }
