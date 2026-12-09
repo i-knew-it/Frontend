@@ -10,6 +10,7 @@ import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage'
 import SignUpPage from '@/features/auth/pages/SignUpPage'
 import OnboardingPage from '@/features/onboarding/pages/OnboardingPage'
 import HomePage from '@/features/home/pages/HomePage'
+import NotificationSettingsPage from '@/features/notification/pages/NotificationSettingsPage'
 import TodayQuestionPage from '@/features/question/pages/TodayQuestionPage'
 
 const App = () => {
@@ -29,6 +30,7 @@ const App = () => {
               <Route path="/onboarding" element={<OnboardingPage />} />
               <Route path="/home" element={<HomePage />} />
               <Route path="/question" element={<TodayQuestionPage />} />
+              <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
               {/* 예전 피드백 화면 주소: 이제 질문 대화 화면 하나로 합쳐짐 */}
               <Route path="/answers/:answerId" element={<Navigate to="/question" replace />} />
             </Route>
