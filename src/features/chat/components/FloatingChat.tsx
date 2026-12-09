@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import ChatBubble from '@/features/chat/components/ChatBubble'
 import Spinner from '@/components/common/Spinner'
 import ErrorRetry from '@/components/common/ErrorRetry'
+import Markdown from '@/components/common/Markdown'
 import { Button } from '@/components/ui/button'
 import { CHAT_MESSAGE_LIMIT, CHAT_MESSAGE_MAX_LENGTH } from '@/features/chat/constants'
 import { useChat } from '@/features/chat/hooks/useChat'
@@ -167,19 +168,29 @@ const FloatingChat = () => {
                     </ChatBubble>
                   )}
 
-                  {messages.map((message) => (
-                    <ChatBubble key={message.id} role={message.role === 'user' ? 'me' : 'ai'} className="whitespace-pre-wrap">
-                      {message.content}
-                    </ChatBubble>
-                  ))}
+                  {/* AI 답변만 마크다운으로 그림. 내가 쓴 말은 입력한 글자 그대로 보여 줌 (* 같은 기호가 서식으로 바뀌지 않게) */}
+                  {messages.map((message) =>
+                    message.role === 'user' ? (
+                      <ChatBubble key={message.id} role="me" className="whitespace-pre-wrap">
+                        {message.content}
+                      </ChatBubble>
+                    ) : (
+                      <ChatBubble key={message.id} role="ai">
+                        <Markdown>{message.content}</Markdown>
+                      </ChatBubble>
+                    ),
+                  )}
 
                   {pending && (
                     <>
                       <ChatBubble role="me" className="whitespace-pre-wrap">
                         {pending.question}
                       </ChatBubble>
-                      <ChatBubble role="ai" className="whitespace-pre-wrap">
-                        {pending.reply || (
+                      {/* 받는 중인 답변도 마크다운으로 그림 (덜 끝난 문법은 끝날 때까지 글자로 보임) */}
+                      <ChatBubble role="ai">
+                        {pending.reply ? (
+                          <Markdown>{pending.reply}</Markdown>
+                        ) : (
                           <span className="flex items-center gap-2 text-muted-foreground">
                             <Spinner />
                             답변을 쓰고 있어요
