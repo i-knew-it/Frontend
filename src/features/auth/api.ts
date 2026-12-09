@@ -75,13 +75,17 @@ export const logout = async (): Promise<void> => {
   await unregisterDeviceToken()
   // 토큰 정리를 기다리는(최대 5초) 사이 다른 로그아웃이 끝나고 다른 계정으로 로그인했다면,
   // 이 로그아웃 요청은 보내지 않음 (보내면 새로 로그인한 계정이 로그아웃됨)
-  if (useAuthStore.getState().user?.id !== startUserId) return
+  // 사용자가 비어 있기만 한 경우(토큰 재발급 실패로 상태만 비워짐)는 계정이 바뀐 게 아니므로 그대로 보냄
+  // (안 보내면 서버의 Refresh Token 쿠키가 살아 있어 새로고침 시 다시 로그인됨. 쿠키로 처리되어 Access Token 없이도 보낼 수 있음)
+  const currentUserId = useAuthStore.getState().user?.id
+  if (currentUserId !== undefined && currentUserId !== startUserId) return
   try {
     await apiClient.post('/auth/logout')
   } catch (e) {
     // 로그아웃이 실패하면 로그인은 유지되는데 토큰만 지워진 상태라, 이 기기로 알림이 오지 않음
-    // 토큰을 다시 등록해 둠 (결과를 기다리지 않아서, 재등록이 실패해도 원래 로그아웃 오류가 그대로 전달됨)
-    void refreshPushTokenIfAllowed()
+    // 같은 사용자가 아직 로그인돼 있을 때만 토큰을 다시 등록해 둠 (비워진 상태에서는 인증 없이 요청이 나감)
+    // 결과를 기다리지 않아서, 재등록이 실패해도 원래 로그아웃 오류가 그대로 전달됨
+    if (startUserId !== undefined && useAuthStore.getState().user?.id === startUserId) void refreshPushTokenIfAllowed()
     throw e
   }
   useAuthStore.getState().clearAuth()
