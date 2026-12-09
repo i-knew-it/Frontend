@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { logout } from '@/features/auth/api'
 import FormError from '@/components/common/FormError'
 import StreakCard from '@/features/home/components/StreakCard'
@@ -29,6 +30,10 @@ const HomePage = () => {
 
       <TodayQuestionCard />
       <StreakCard />
+
+      <Link to="/settings/notifications" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
+        알림 설정
+      </Link>
 
       {/* 임시: 로그인 흐름 테스트용 로그아웃 버튼 */}
       <div className="mt-4 grid gap-2">
