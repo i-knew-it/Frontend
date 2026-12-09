@@ -71,7 +71,11 @@ export const resetPassword = async (body: ResetPasswordRequest): Promise<void> =
 export const logout = async (): Promise<void> => {
   // 이 기기의 푸시 토큰을 먼저 지움 (로그아웃하면 Access Token을 잃어 지울 수 없고, 이전 계정 알림이 이 기기로 옴)
   // 실패해도 로그아웃은 그대로 진행
+  const startUserId = useAuthStore.getState().user?.id
   await unregisterDeviceToken()
+  // 토큰 정리를 기다리는(최대 5초) 사이 다른 로그아웃이 끝나고 다른 계정으로 로그인했다면,
+  // 이 로그아웃 요청은 보내지 않음 (보내면 새로 로그인한 계정이 로그아웃됨)
+  if (useAuthStore.getState().user?.id !== startUserId) return
   try {
     await apiClient.post('/auth/logout')
   } catch (e) {

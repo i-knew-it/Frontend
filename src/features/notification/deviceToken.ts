@@ -63,10 +63,13 @@ export const unregisterDeviceToken = async (): Promise<void> => {
     const token = getStoredDeviceToken()
     if (!token) return
     await deleteFcmToken({ token }, controller.signal)
+    // 서버에서 지운 것이 확인됐을 때만 기억해 둔 토큰을 지움
+    // (실패했는데 지우면, 로그아웃까지 실패해 로그인이 유지된 경우 다음 로그아웃에서 삭제를 다시 시도할 수 없음)
+    removeStoredDeviceToken()
   } catch {
     // 실패하거나 시간이 지나면 여기서 멈춤 (로그아웃 뒤에는 다시 지울 수 없고, 서버는 보낼 때 만료된 토큰을 알아서 정리함)
+    // 기억해 둔 토큰은 남겨 두어 다음 로그아웃 때 다시 지우게 함
   } finally {
     clearTimeout(timer)
-    removeStoredDeviceToken()
   }
 }
