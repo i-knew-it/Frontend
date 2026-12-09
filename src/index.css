@@ -3,6 +3,8 @@
 @import "shadcn/tailwind.css";
 /* 한글 글꼴 Pretendard. dynamic-subset은 화면에 나온 글자 조각만 내려받아 한글 글꼴 용량 부담을 줄임 */
 @import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+/* 마크다운 본문 스타일(prose 클래스): 제목·목록·코드 블록 등의 간격과 글꼴을 한 번에 맞춤 */
+@plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
 

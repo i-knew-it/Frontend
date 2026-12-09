@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import ChatBubble from '@/features/chat/components/ChatBubble'
 import Spinner from '@/components/common/Spinner'
 import ErrorRetry from '@/components/common/ErrorRetry'
+import Markdown from '@/components/common/Markdown'
 import { Button } from '@/components/ui/button'
 import { CHAT_MESSAGE_LIMIT, CHAT_MESSAGE_MAX_LENGTH } from '@/features/chat/constants'
 import { useChat } from '@/features/chat/hooks/useChat'
@@ -57,7 +58,10 @@ const FloatingChat = () => {
       // 창이 열려 있는 동안 Tab이 뒤의 화면으로 빠져나가지 않고 창 안에서만 돌게 함
       const dialog = dialogRef.current
       if (!dialog) return
-      const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea:not([disabled])')]
+      // a[href]: AI 답변 속 링크도 키보드로 갈 수 있게 포함 (질문 횟수를 다 써서 입력창·버튼이 꺼져도 링크는 열 수 있어야 함)
+      const focusable = [
+        ...dialog.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), textarea:not([disabled])'),
+      ]
       if (focusable.length === 0) {
         e.preventDefault()
         return
@@ -167,19 +171,29 @@ const FloatingChat = () => {
                     </ChatBubble>
                   )}
 
-                  {messages.map((message) => (
-                    <ChatBubble key={message.id} role={message.role === 'user' ? 'me' : 'ai'} className="whitespace-pre-wrap">
-                      {message.content}
-                    </ChatBubble>
-                  ))}
+                  {/* AI 답변만 마크다운으로 그림. 내가 쓴 말은 입력한 글자 그대로 보여 줌 (* 같은 기호가 서식으로 바뀌지 않게) */}
+                  {messages.map((message) =>
+                    message.role === 'user' ? (
+                      <ChatBubble key={message.id} role="me" className="whitespace-pre-wrap">
+                        {message.content}
+                      </ChatBubble>
+                    ) : (
+                      <ChatBubble key={message.id} role="ai">
+                        <Markdown>{message.content}</Markdown>
+                      </ChatBubble>
+                    ),
+                  )}
 
                   {pending && (
                     <>
                       <ChatBubble role="me" className="whitespace-pre-wrap">
                         {pending.question}
                       </ChatBubble>
-                      <ChatBubble role="ai" className="whitespace-pre-wrap">
-                        {pending.reply || (
+                      {/* 받는 중인 답변도 마크다운으로 그림 (덜 끝난 문법은 끝날 때까지 글자로 보임) */}
+                      <ChatBubble role="ai">
+                        {pending.reply ? (
+                          <Markdown>{pending.reply}</Markdown>
+                        ) : (
                           <span className="flex items-center gap-2 text-muted-foreground">
                             <Spinner />
                             답변을 쓰고 있어요
