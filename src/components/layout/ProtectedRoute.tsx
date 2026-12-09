@@ -1,6 +1,7 @@
 import { matchPath, Navigate, Outlet, useLocation } from 'react-router-dom'
 import FloatingChat from '@/features/chat/components/FloatingChat'
 import { useAuthStore } from '@/features/auth/authStore'
+import PushTokenRegistrar from '@/features/notification/components/PushTokenRegistrar'
 
 // 로그인한 사용자만 들어올 수 있는 페이지
 // 토큰이 없으면 /login으로 보냄
@@ -23,6 +24,8 @@ const ProtectedRoute = () => {
       <Outlet />
       {/* 온보딩 중에는 아직 질문할 게 없어서 띄우지 않음 */}
       {!isOnboardingPage && <FloatingChat />}
+      {/* 알림 권한이 이미 허용돼 있으면 접속할 때마다 푸시 토큰을 갱신 (온보딩 전에는 알림 설정을 쓸 수 없음) */}
+      {!isOnboardingPage && <PushTokenRegistrar />}
     </>
   )
 }

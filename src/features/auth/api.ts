@@ -2,6 +2,7 @@ import axios from 'axios'
 import { apiClient, refreshAccessToken } from '@/api/client'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { AuthResponse, User } from '@/features/auth/types'
+import { unregisterDeviceToken } from '@/features/notification/deviceToken'
 
 export interface LoginRequest {
   email: string
@@ -67,6 +68,9 @@ export const resetPassword = async (body: ResetPasswordRequest): Promise<void> =
 // (요청이 실패했는데 화면만 로그아웃하면, 쿠키가 살아 있어 새로고침 시 다시 로그인됨)
 // 실패하면 에러를 던지므로 호출하는 쪽에서 안내·재시도를 처리
 export const logout = async (): Promise<void> => {
+  // 이 기기의 푸시 토큰을 먼저 지움 (로그아웃하면 Access Token을 잃어 지울 수 없고, 이전 계정 알림이 이 기기로 옴)
+  // 실패해도 로그아웃은 그대로 진행
+  await unregisterDeviceToken()
   await apiClient.post('/auth/logout')
   useAuthStore.getState().clearAuth()
 }
