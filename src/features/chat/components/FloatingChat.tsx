@@ -58,7 +58,10 @@ const FloatingChat = () => {
       // 창이 열려 있는 동안 Tab이 뒤의 화면으로 빠져나가지 않고 창 안에서만 돌게 함
       const dialog = dialogRef.current
       if (!dialog) return
-      const focusable = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), textarea:not([disabled])')]
+      // a[href]: AI 답변 속 링크도 키보드로 갈 수 있게 포함 (질문 횟수를 다 써서 입력창·버튼이 꺼져도 링크는 열 수 있어야 함)
+      const focusable = [
+        ...dialog.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), textarea:not([disabled])'),
+      ]
       if (focusable.length === 0) {
         e.preventDefault()
         return
