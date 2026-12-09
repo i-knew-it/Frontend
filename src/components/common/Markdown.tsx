@@ -11,10 +11,11 @@ interface MarkdownProps {
 const linkProps = { target: '_blank', rel: 'noopener noreferrer' } as const
 
 // 주소에서 도메인만 꺼냄 (예: https://example.com/a.png → example.com)
-// 도메인이 없는 주소(상대 경로 등)는 주소를 그대로 보여 줌
+// //example.com/a.png 처럼 https:가 빠진 주소도 외부 도메인이므로 도메인을 꺼냄
+// 도메인이 없는 주소(/local.png 같은 상대 경로 등)는 주소를 그대로 보여 줌
 const getHost = (url: string) => {
   try {
-    return new URL(url).host || url
+    return new URL(url.startsWith('//') ? `https:${url}` : url).host || url
   } catch {
     return url
   }
