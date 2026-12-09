@@ -3,6 +3,7 @@ import { apiClient, refreshAccessToken } from '@/api/client'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { AuthResponse, User } from '@/features/auth/types'
 import { unregisterDeviceToken } from '@/features/notification/deviceToken'
+import { refreshPushTokenIfAllowed } from '@/features/notification/pushToken'
 
 export interface LoginRequest {
   email: string
@@ -71,7 +72,14 @@ export const logout = async (): Promise<void> => {
   // 이 기기의 푸시 토큰을 먼저 지움 (로그아웃하면 Access Token을 잃어 지울 수 없고, 이전 계정 알림이 이 기기로 옴)
   // 실패해도 로그아웃은 그대로 진행
   await unregisterDeviceToken()
-  await apiClient.post('/auth/logout')
+  try {
+    await apiClient.post('/auth/logout')
+  } catch (e) {
+    // 로그아웃이 실패하면 로그인은 유지되는데 토큰만 지워진 상태라, 이 기기로 알림이 오지 않음
+    // 토큰을 다시 등록해 둠 (결과를 기다리지 않아서, 재등록이 실패해도 원래 로그아웃 오류가 그대로 전달됨)
+    void refreshPushTokenIfAllowed()
+    throw e
+  }
   useAuthStore.getState().clearAuth()
 }
 

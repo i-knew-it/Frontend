@@ -122,7 +122,8 @@ const NotificationSettingsPage = () => {
               role="switch"
               aria-checked={settings.enabled}
               aria-labelledby="notify-toggle-label"
-              disabled={isSaving || available !== true}
+              // 푸시 지원 여부는 켤 때만 필요함. 끄기는 서버 설정만 바꾸므로, 지원하지 않는 브라우저에서도 끌 수 있게 함
+              disabled={isSaving || (!settings.enabled && available !== true)}
               onClick={() => void handleToggle()}
               className={cn(
                 'relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50',

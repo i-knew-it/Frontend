@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useAuthStore } from '@/features/auth/authStore'
-import { isPushAvailable, registerPushToken } from '@/features/notification/pushToken'
+import { refreshPushTokenIfAllowed } from '@/features/notification/pushToken'
 
 // 로그인한 상태에서 알림 권한이 이미 허용돼 있으면, 토큰을 서버에 다시 등록해 둠
 // (FCM 토큰은 바뀔 수 있고 서버는 만료된 토큰을 지우므로, 접속할 때마다 갱신해야 알림이 끊기지 않음)
@@ -10,14 +10,7 @@ const PushTokenRegistrar = () => {
 
   useEffect(() => {
     if (!userId) return
-    void (async () => {
-      try {
-        if (!(await isPushAvailable()) || Notification.permission !== 'granted') return
-        await registerPushToken()
-      } catch {
-        // 화면에 알릴 일은 아니고, 다음에 접속할 때 다시 시도함
-      }
-    })()
+    void refreshPushTokenIfAllowed()
   }, [userId])
 
   return null

@@ -14,8 +14,9 @@ export const registerFcmToken = async (body: FcmTokenRequest): Promise<void> => 
 
 // FCM 토큰 삭제 (204). 없는 토큰이나 남의 토큰이어도 같은 응답
 // 로그아웃하면 Access Token을 잃어 호출할 수 없으므로, 로그아웃 요청보다 먼저 불러야 함
-export const deleteFcmToken = async (body: FcmTokenRequest): Promise<void> => {
-  await apiClient.delete('/notifications/fcm-token', { data: body })
+// signal로 요청을 취소할 수 있음 (로그아웃이 응답 없는 요청에 묶이지 않게)
+export const deleteFcmToken = async (body: FcmTokenRequest, signal?: AbortSignal): Promise<void> => {
+  await apiClient.delete('/notifications/fcm-token', { data: body, signal })
 }
 
 // 알림 설정 조회. 403 ONBOARDING_REQUIRED: 온보딩 미완료
