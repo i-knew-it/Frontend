@@ -17,6 +17,11 @@ export interface AnswerRequest {
   content: string
 }
 
+// PUT /answers/:answerId 요청 (백엔드 AnswerEditRequest). 응답은 FeedbackResponse
+export interface AnswerEditRequest {
+  content: string
+}
+
 // POST /answers 응답 (202). 제출 직후에는 항상 PENDING
 export interface AnswerResponse {
   answerId: string

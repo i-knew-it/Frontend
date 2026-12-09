@@ -6,13 +6,19 @@ interface ChatContextState {
   answerId: string | null
   // 화면 아래에 입력창(답변 입력)이 떠 있는지. 있으면 채팅 버튼이 입력창을 가리지 않게 위로 올림
   hasBottomInput: boolean
+  // 답변별로 서버의 대화가 지워진(답변 수정) 횟수. 채팅 화면은 이 값이 바뀌면 이전 대화에 묶인 전송 상태를 버림
+  resetCounts: Record<string, number>
   setAnswerId: (answerId: string | null) => void
   setHasBottomInput: (hasBottomInput: boolean) => void
+  resetAnswerChat: (answerId: string) => void
 }
 
 export const useChatContextStore = create<ChatContextState>()((set) => ({
   answerId: null,
   hasBottomInput: false,
+  resetCounts: {},
   setAnswerId: (answerId) => set({ answerId }),
   setHasBottomInput: (hasBottomInput) => set({ hasBottomInput }),
+  resetAnswerChat: (answerId) =>
+    set((state) => ({ resetCounts: { ...state.resetCounts, [answerId]: (state.resetCounts[answerId] ?? 0) + 1 } })),
 }))

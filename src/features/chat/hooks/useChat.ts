@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChatStreamError, getChatHistory, STREAM_INCOMPLETE, streamChatMessage } from '@/features/chat/api'
 import { useAuthStore } from '@/features/auth/authStore'
+import { useChatContextStore } from '@/features/chat/chatContextStore'
 import type { ChatHistoryResponse } from '@/features/chat/types'
 import { DEFAULT_ERROR_MESSAGE } from '@/utils/apiError'
 
@@ -47,7 +48,9 @@ export const useChat = (answerId: string | null) => {
   const queryClient = useQueryClient()
   const userId = useAuthStore((state) => state.user?.id)
   const key = chatKey(answerId, userId)
-  const scope = `${userId ?? ''}:${answerId ?? 'free'}`
+  // 답변을 수정하면 서버가 그 답변의 대화를 지움. 그때마다 값이 바뀌어서, 지워진 대화에 묶인 전송 상태(저장 여부 불확실 등)를 이어가지 않게 함
+  const resetCount = useChatContextStore((state) => (answerId ? (state.resetCounts[answerId] ?? 0) : 0))
+  const scope = `${userId ?? ''}:${answerId ?? 'free'}:${resetCount}`
 
   const history = useQuery({
     queryKey: key,

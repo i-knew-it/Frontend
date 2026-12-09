@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { submitAnswer } from '@/features/answer/api'
+import { ANSWER_TEXTAREA_CLASS, MAX_ANSWER_LENGTH, MIN_ANSWER_LENGTH } from '@/features/answer/constants'
 import FormError from '@/components/common/FormError'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
@@ -8,10 +9,6 @@ import { useAuthStore } from '@/features/auth/authStore'
 import { TODAY_QUESTION_KEY } from '@/features/question/queryKeys'
 import type { TodayQuestion } from '@/features/question/types'
 import { getApiErrorMessage } from '@/utils/apiError'
-
-// 백엔드와 같은 기준: 앞뒤 공백을 뺀 10자 이상(R-11), 원문 500자 이하
-const MIN_ANSWER_LENGTH = 10
-const MAX_ANSWER_LENGTH = 500
 
 interface AnswerFormProps {
   questionId: string
@@ -92,7 +89,7 @@ const AnswerForm = ({ questionId, assignedDate, onSubmitted }: AnswerFormProps) 
           setAnswer(e.target.value)
         }}
         placeholder="면접에서 대답하듯 내 말로 설명해 보세요."
-        className="w-full resize-none rounded-2xl border border-input bg-input/30 px-4 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
+        className={ANSWER_TEXTAREA_CLASS}
       />
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
