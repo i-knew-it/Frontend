@@ -22,21 +22,32 @@ export const useNote = (answerId: string) => {
   })
 }
 
+// 다시 만들기를 요청한 순간의 답변·사용자 (응답이 올 때까지 그대로 기억해 둠)
+interface RegenerateTarget {
+  answerId: string
+  userId: string | undefined
+}
+
 // 실패한 노트 다시 만들기
+// 응답을 기다리는 사이 뒤로 가기로 다른 답변의 노트 화면으로 바뀔 수 있어서,
+// 캐시 키는 지금 화면의 값이 아니라 요청할 때 넘긴 값(target)으로 만듦 (다른 노트에 이 응답이 덮어써지지 않게)
 export const useRegenerateNote = (answerId: string) => {
   const queryClient = useQueryClient()
   const userId = useAuthStore((state) => state.user?.id)
-  const key = noteKey(answerId, userId)
 
-  return useMutation({
-    mutationFn: () => regenerateNote(answerId),
+  const mutation = useMutation({
+    mutationFn: (target: RegenerateTarget) => regenerateNote(target.answerId),
     // 응답이 PENDING이라 캐시에 넣으면 위 조회가 다시 주기적으로 확인을 시작함
     // 요청 전에 시작된 조회가 늦게 도착해 FAILED로 덮어쓰지 못하게, 진행 중인 조회를 먼저 취소
-    onSuccess: async (data) => {
+    onSuccess: async (data, target) => {
+      const key = noteKey(target.answerId, target.userId)
       await queryClient.cancelQueries({ queryKey: key })
       queryClient.setQueryData(key, data)
     },
     // 이미 만드는 중이거나 완성된 경우(409) 등: 최신 상태를 다시 받아 화면을 맞춤
-    onError: () => void queryClient.invalidateQueries({ queryKey: key }),
+    onError: (_error, target) => void queryClient.invalidateQueries({ queryKey: noteKey(target.answerId, target.userId) }),
   })
+
+  // 화면에서는 인자 없이 부르고, 이 시점의 답변·사용자를 요청에 담아 보냄
+  return { ...mutation, mutate: () => mutation.mutate({ answerId, userId }) }
 }
