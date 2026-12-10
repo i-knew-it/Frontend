@@ -14,13 +14,15 @@ const NotePage = () => {
   const { data: note, isPending, isError, error, refetch } = useNote(answerId)
   const regenerate = useRegenerateNote(answerId)
 
-  const errorCode = isError && !note ? getApiErrorCode(error) : undefined
+  const errorCode = isError ? getApiErrorCode(error) : undefined
   // 남의 답변이거나 없는·삭제된 답변 (서버가 403 FORBIDDEN으로 똑같이 막음)
-  // 주소를 직접 입력해 들어온 경우라 보여 줄 것이 없으므로 홈으로 보냄
+  // 보여 줄 것이 없으므로 홈으로 보냄
+  // 이미 받아 둔 노트가 있어도 확인함: 만드는 중에 다른 화면에서 답변을 지우면 다음 확인이 403이 되는데,
+  // 받아 둔 노트(PENDING) 때문에 "만드는 중" 화면이 끝없이 남지 않게
   if (errorCode === 'FORBIDDEN') return <Navigate to="/home" replace />
 
   // 내 답변이지만 노트가 없음: 학습 완료 전이거나, 노트 기능이 생기기 전에 완료한 답변
-  const notFound = errorCode === 'NOTE_NOT_FOUND'
+  const notFound = !note && errorCode === 'NOTE_NOT_FOUND'
   // 오류 안내는 보여 줄 노트가 없을 때만 (만드는 중에 확인 요청 한 번이 실패해도 화면은 그대로 두고 다음 확인을 기다림)
   const showsError = isError && !note && !notFound
 
