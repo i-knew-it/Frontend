@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import FormError from '@/components/common/FormError'
 import Markdown from '@/components/common/Markdown'
@@ -14,8 +14,13 @@ const NotePage = () => {
   const { data: note, isPending, isError, error, refetch } = useNote(answerId)
   const regenerate = useRegenerateNote(answerId)
 
+  const errorCode = isError && !note ? getApiErrorCode(error) : undefined
+  // 남의 답변이거나 없는·삭제된 답변 (서버가 403 FORBIDDEN으로 똑같이 막음)
+  // 주소를 직접 입력해 들어온 경우라 보여 줄 것이 없으므로 홈으로 보냄
+  if (errorCode === 'FORBIDDEN') return <Navigate to="/home" replace />
+
   // 내 답변이지만 노트가 없음: 학습 완료 전이거나, 노트 기능이 생기기 전에 완료한 답변
-  const notFound = isError && !note && getApiErrorCode(error) === 'NOTE_NOT_FOUND'
+  const notFound = errorCode === 'NOTE_NOT_FOUND'
   // 오류 안내는 보여 줄 노트가 없을 때만 (만드는 중에 확인 요청 한 번이 실패해도 화면은 그대로 두고 다음 확인을 기다림)
   const showsError = isError && !note && !notFound
 
