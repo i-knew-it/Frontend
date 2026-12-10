@@ -1,6 +1,9 @@
+import { Link } from 'react-router-dom'
 import FormError from '@/components/common/FormError'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
+import { cn } from 'cn'
 import { useCompleteLearning } from '@/features/answer/hooks/useAnswerFeedback'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -24,6 +27,13 @@ const LearningComplete = ({ answerId, learningCompleted }: LearningCompleteProps
             {data.streak.current}일 연속으로 학습 중이에요. (최장 {data.streak.longest}일)
           </p>
         )}
+        {/* 학습을 완료하면 서버가 AI로 학습 노트를 만들기 시작함 */}
+        <Link
+          to={`/notes/${encodeURIComponent(answerId)}`}
+          className={cn(buttonVariants({ variant: 'outline' }), 'mt-2 w-fit')}
+        >
+          학습 노트 보기
+        </Link>
       </div>
     )
   }
