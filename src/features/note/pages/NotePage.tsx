@@ -1,4 +1,4 @@
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import FormError from '@/components/common/FormError'
 import Markdown from '@/components/common/Markdown'
@@ -11,6 +11,9 @@ import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError'
 // 학습을 완료하면 서버가 AI로 노트를 만들기 시작하므로, 만드는 중 → 완성 / 실패 상태를 차례로 보여 줌
 const NotePage = () => {
   const { answerId = '' } = useParams()
+  const navigate = useNavigate()
+  // key가 'default'면 이 앱 안에서 이동해 온 게 아니라 주소로 바로 연 화면
+  const location = useLocation()
   const { data: note, isPending, isError, error, refetch } = useNote(answerId)
   const regenerate = useRegenerateNote(answerId)
 
@@ -29,9 +32,15 @@ const NotePage = () => {
   return (
     <main className="grid gap-6 px-6 py-8">
       <header>
-        <Link to="/question" className="w-fit text-sm text-muted-foreground">
-          ← 오늘의 질문
-        </Link>
+        {/* 오늘의 질문·학습 기록 두 곳에서 들어오므로 온 곳으로 돌아감
+            (주소를 직접 열어 이전 화면이 없으면 홈으로) */}
+        <button
+          type="button"
+          className="w-fit text-sm text-muted-foreground"
+          onClick={() => (location.key === 'default' ? navigate('/home') : navigate(-1))}
+        >
+          ← 뒤로
+        </button>
         <h1 className="mt-4 text-2xl font-semibold">학습 노트</h1>
       </header>
 

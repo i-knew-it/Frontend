@@ -5,6 +5,8 @@ import FormError from '@/components/common/FormError'
 import StreakCard from '@/features/home/components/StreakCard'
 import TodayQuestionCard from '@/features/home/components/TodayQuestionCard'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
+import { cn } from 'cn'
 import { useAuthStore } from '@/features/auth/authStore'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -30,6 +32,13 @@ const HomePage = () => {
 
       <TodayQuestionCard />
       <StreakCard />
+
+      <Link
+        to="/history"
+        className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}
+      >
+        학습 기록 보기
+      </Link>
 
       <Link to="/settings/notifications" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
         알림 설정
