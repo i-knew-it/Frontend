@@ -3,7 +3,6 @@ import ErrorRetry from '@/components/common/ErrorRetry'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
 import { useHistoryList } from '@/features/history/hooks/useHistory'
-import { todayDate } from '@/features/history/month'
 import type { HistoryItem } from '@/features/history/types'
 import QuestionMeta from '@/features/question/components/QuestionMeta'
 import { formatDate } from '@/features/question/date'
@@ -17,6 +16,8 @@ const FILTER_TAGS: ConceptTag[] = CONCEPT_TAG_GROUPS.flatMap((group) => group.ta
 interface HistoryListProps {
   // 선택한 분야 (없으면 전체)
   conceptTag: ConceptTag | undefined
+  // 계정 시간대 기준 오늘 ("YYYY-MM-DD")
+  today: string
   onConceptTagChange: (conceptTag: ConceptTag | undefined) => void
 }
 
@@ -24,9 +25,9 @@ interface HistoryListProps {
 // - 노트가 있으면 노트 화면
 // - 노트가 없는 오늘 답변이면 오늘의 질문 화면 (피드백 확인·학습 완료를 이어서 할 수 있음)
 // - 그 외(지난 미완료 답변 등)는 열 화면이 없어 누를 수 없음
-const getItemLink = (item: HistoryItem): string | null => {
+const getItemLink = (item: HistoryItem, today: string): string | null => {
   if (item.noteStatus) return `/notes/${encodeURIComponent(item.answerId)}`
-  if (item.answeredDate === todayDate()) return '/question'
+  if (item.answeredDate === today) return '/question'
   return null
 }
 
@@ -38,9 +39,18 @@ const getStatusLabel = (item: HistoryItem): string => {
 }
 
 // 학습 기록 목록: 최신순, 분야 필터, "더 보기"로 다음 페이지
-const HistoryList = ({ conceptTag, onConceptTagChange }: HistoryListProps) => {
-  const { data, isPending, isError, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useHistoryList(conceptTag)
+const HistoryList = ({ conceptTag, today, onConceptTagChange }: HistoryListProps) => {
+  const {
+    data,
+    isPending,
+    isError,
+    error,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+  } = useHistoryList(conceptTag)
 
   const items = data?.pages.flatMap((page) => page.items) ?? []
 
@@ -87,7 +97,7 @@ const HistoryList = ({ conceptTag, onConceptTagChange }: HistoryListProps) => {
 
       <ul className="grid gap-3">
         {items.map((item) => {
-          const link = getItemLink(item)
+          const link = getItemLink(item, today)
           const content = (
             <>
               <div className="flex items-center justify-between gap-2">
@@ -123,8 +133,15 @@ const HistoryList = ({ conceptTag, onConceptTagChange }: HistoryListProps) => {
         })}
       </ul>
 
-      {/* 다음 페이지를 받다가 실패하면, 받아 둔 목록은 그대로 두고 아래에서 다시 시도 */}
-      {isError && items.length > 0 && <ErrorRetry error={error} onRetry={() => void fetchNextPage()} />}
+      {/* 받아 둔 목록은 그대로 두고 아래에서 다시 시도
+          - 다음 페이지 요청이 실패했으면 → 다음 페이지만 다시 (fetchNextPage)
+          - 받아 둔 페이지를 새로 받다가 실패했으면 → 받아 둔 페이지 전체를 다시 (refetch) */}
+      {isError && items.length > 0 && (
+        <ErrorRetry
+          error={error}
+          onRetry={() => void (isFetchNextPageError ? fetchNextPage() : refetch())}
+        />
+      )}
 
       {hasNextPage && !isError && (
         <Button

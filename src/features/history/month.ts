@@ -3,17 +3,8 @@
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-// 이 기기 기준 이번 달 ("2026-12")
-export const currentMonth = (): string => {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`
-}
-
-// 이 기기 기준 오늘 ("2026-12-11")
-export const todayDate = (): string => {
-  const now = new Date()
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
+// "오늘"과 "이번 달"은 기기 시간대가 아니라 계정 시간대 기준이어야 서버의 답변 날짜와 맞음
+// (서울은 12일인데 기기가 LA 시간이면 11일로 계산되는 문제) → 화면에서 useToday(계정 시간대)로 받아 씀
 
 // "YYYY-MM" 형식이고 1~12월인지 (주소에 직접 입력한 값을 걸러냄)
 export const isValidMonth = (value: string | null): value is string => {

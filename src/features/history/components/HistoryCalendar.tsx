@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import { Button } from '@/components/ui/button'
 import { useCalendar } from '@/features/history/hooks/useHistory'
-import { addMonths, currentMonth, formatMonth, getCalendarCells, todayDate } from '@/features/history/month'
+import { addMonths, formatMonth, getCalendarCells } from '@/features/history/month'
 import { cn } from 'cn'
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -10,18 +10,19 @@ const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 interface HistoryCalendarProps {
   // 보고 있는 달 ("YYYY-MM")
   month: string
+  // 계정 시간대 기준 오늘 ("YYYY-MM-DD")
+  today: string
   onMonthChange: (month: string) => void
 }
 
 // 월별 달력: 학습을 완료한 날에 점을 찍고, 누르면 그날의 학습 노트로 이동
-const HistoryCalendar = ({ month, onMonthChange }: HistoryCalendarProps) => {
+const HistoryCalendar = ({ month, today, onMonthChange }: HistoryCalendarProps) => {
   const { data, isPending, isError, error, refetch } = useCalendar(month)
 
   // 날짜 → 그날 답변 ID (완료한 날만 들어 있음)
   const answerIdByDate = new Map(data?.days.map((day) => [day.date, day.answerId]))
-  const today = todayDate()
   // 아직 오지 않은 달로는 넘어가지 않게 함 (기록이 있을 수 없음)
-  const isCurrentMonth = month >= currentMonth()
+  const isCurrentMonth = month >= today.slice(0, 7)
 
   return (
     <section className="grid gap-4" aria-label="학습 캘린더">

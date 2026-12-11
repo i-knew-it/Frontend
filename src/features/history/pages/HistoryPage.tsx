@@ -1,7 +1,9 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import HistoryCalendar from '@/features/history/components/HistoryCalendar'
 import HistoryList from '@/features/history/components/HistoryList'
-import { currentMonth, isValidMonth } from '@/features/history/month'
+import { useAuthStore } from '@/features/auth/authStore'
+import { isValidMonth } from '@/features/history/month'
+import { useToday } from '@/features/question/hooks/useToday'
 import { CONCEPT_TAG_LABELS } from '@/features/study/constants'
 import type { ConceptTag } from '@/features/study/types'
 import { cn } from 'cn'
@@ -13,17 +15,25 @@ const TABS: { view: View; label: string }[] = [
   { view: 'list', label: '목록' },
 ]
 
-const isConceptTag = (value: string | null): value is ConceptTag => !!value && value in CONCEPT_TAG_LABELS
+// in 대신 Object.hasOwn: in은 물려받은 속성(constructor 등)도 참으로 봐서 ?tag=constructor가 통과함
+const isConceptTag = (value: string | null): value is ConceptTag =>
+  !!value && Object.hasOwn(CONCEPT_TAG_LABELS, value)
 
 // 학습 기록 화면 (/history)
 // 보고 있는 탭·달·분야를 주소(?view=&month=&tag=)에 담아서, 노트를 보고 뒤로 돌아와도 같은 화면이 유지되게 함
 const HistoryPage = () => {
   const [searchParams, setSearchParams] = useSearchParams()
 
+  // 계정 시간대 기준 오늘·이번 달 (서버가 답변 날짜를 정하는 기준과 같음)
+  const timezone = useAuthStore((state) => state.user?.timezone)
+  const today = useToday(timezone)
+  const thisMonth = today.slice(0, 7)
+
   const view: View = searchParams.get('view') === 'list' ? 'list' : 'calendar'
-  // 주소에 잘못된 값이 있으면 기본값(이번 달·전체)으로
+  // 주소에 잘못된 값이나 아직 오지 않은 달이 있으면 기본값(이번 달·전체)으로
+  // ("YYYY-MM"은 글자 순서와 날짜 순서가 같아서 문자열로 비교해도 됨)
   const monthParam = searchParams.get('month')
-  const month = isValidMonth(monthParam) ? monthParam : currentMonth()
+  const month = isValidMonth(monthParam) && monthParam <= thisMonth ? monthParam : thisMonth
   const tagParam = searchParams.get('tag')
   const conceptTag = isConceptTag(tagParam) ? tagParam : undefined
 
@@ -71,9 +81,9 @@ const HistoryPage = () => {
 
       <div id="history-panel" role="tabpanel" aria-labelledby={`history-tab-${view}`}>
         {view === 'calendar' ? (
-          <HistoryCalendar month={month} onMonthChange={(next) => updateParams({ month: next })} />
+          <HistoryCalendar month={month} today={today} onMonthChange={(next) => updateParams({ month: next })} />
         ) : (
-          <HistoryList conceptTag={conceptTag} onConceptTagChange={(tag) => updateParams({ tag })} />
+          <HistoryList conceptTag={conceptTag} today={today} onConceptTagChange={(tag) => updateParams({ tag })} />
         )}
       </div>
     </main>
