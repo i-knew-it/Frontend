@@ -71,12 +71,15 @@ const SignUpPage = () => {
       await verification.sendCode(getValues('email').trim())
     } catch (error) {
       // 이미 가입됨·탈퇴 유예 중·너무 자주 요청(429)·형식 오류 모두 이메일 칸 아래에 서버 문구로 보여 줌
+      // (기다리는 사이 이메일을 고친 요청의 에러는 훅이 던지지 않으므로 여기에 오지 않음)
       setError('email', { type: 'server', message: getApiErrorMessage(error) })
     }
   }
 
-  // [확인]: 번호 형식을 먼저 보고, 맞으면 서버에 확인
+  // [확인]과 Enter가 같이 쓰는 확인 처리: 번호 형식을 먼저 보고, 맞으면 서버에 확인
   const handleVerifyCode = async () => {
+    // 이미 확인 중이면 같은 번호로 또 보내지 않음 (Enter 연타. 같은 렌더 안의 중복은 훅의 잠금이 막음)
+    if (verification.isVerifying) return
     const parsed = emailCodeSchema.safeParse(code)
     if (!parsed.success) {
       setCodeError(parsed.error.issues[0].message)
@@ -84,8 +87,9 @@ const SignUpPage = () => {
     }
     setCodeError(null)
     try {
-      await verification.verify(parsed.data)
-      setCode('')
+      // 이번 요청이 실제로 반영됐을 때만 입력칸을 비움
+      // (기다리는 사이 다른 이메일로 바꿔 새 번호를 입력했다면, 늦게 온 이전 결과가 그 번호를 지우면 안 됨)
+      if ((await verification.verify(parsed.data)) === 'done') setCode('')
     } catch (error) {
       // 400 EMAIL_CODE_INVALID: 틀림·만료·5번 틀림 (서버 문구가 "다시 받아주세요"까지 안내함)
       setCodeError(getApiErrorMessage(error))
@@ -167,7 +171,8 @@ const SignUpPage = () => {
           onChange={(e) => {
             void emailField.onChange(e)
             // 이메일을 고치면 이전 이메일로 진행한 인증은 무효 (다른 주소로 가입되는 일 방지)
-            if (verification.phase !== 'idle' || verification.isSending) {
+            // 보내기 전(idle)이라도 이전 이메일의 429 대기 시간이 남아 있으면 지움 (대기 시간은 이메일마다 따로)
+            if (verification.phase !== 'idle' || verification.isSending || verification.cooldownSeconds > 0) {
               verification.reset()
               setCode('')
               setCodeError(null)
