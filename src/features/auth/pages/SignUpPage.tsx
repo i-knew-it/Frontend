@@ -79,7 +79,8 @@ const SignUpPage = () => {
   // [확인]과 Enter가 같이 쓰는 확인 처리: 번호 형식을 먼저 보고, 맞으면 서버에 확인
   const handleVerifyCode = async () => {
     // 이미 확인 중이면 같은 번호로 또 보내지 않음 (Enter 연타. 같은 렌더 안의 중복은 훅의 잠금이 막음)
-    if (verification.isVerifying) return
+    // 번호를 다시 받는 중에도 확인하지 않음 (곧 새 번호가 와서 지금 번호는 무효가 됨)
+    if (verification.isVerifying || verification.isSending) return
     const parsed = emailCodeSchema.safeParse(code)
     if (!parsed.success) {
       setCodeError(parsed.error.issues[0].message)
@@ -206,7 +207,7 @@ const SignUpPage = () => {
                 type="button"
                 variant="outline"
                 className="h-9 shrink-0"
-                disabled={verification.isVerifying || code.trim().length === 0}
+                disabled={verification.isVerifying || verification.isSending || code.trim().length === 0}
                 onClick={() => void handleVerifyCode()}
               >
                 {verification.isVerifying ? '확인 중…' : '확인'}

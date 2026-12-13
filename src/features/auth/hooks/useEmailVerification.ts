@@ -41,12 +41,16 @@ export const useEmailVerification = () => {
   const seq = useRef(0)
   // 확인 요청 잠금. state는 다음 렌더에야 바뀌어서, Enter를 빠르게 여러 번 누르면 같은 렌더 안에서 여러 번 불릴 수 있음
   const verifyingRef = useRef(false)
+  // 발송 중 표시 (같은 이유로 ref). 다시 받는 중에는 번호 확인을 막음:
+  // 새 번호가 오면 지금 입력한 이전 번호는 무효라, 확인 결과가 새 발송 결과와 뒤섞일 수 있음
+  const sendingRef = useRef(false)
 
   // 새 세대 시작: 이전 요청의 결과를 버리고, 그 요청들이 켜 둔 로딩 표시도 함께 끔
   // (버린 요청의 finally는 로딩을 끄지 않으므로 여기서 꺼야 "확인 중…"에 멈추지 않음)
   const startGeneration = () => {
     seq.current += 1
     verifyingRef.current = false
+    sendingRef.current = false
     setIsSending(false)
     setIsVerifying(false)
     return seq.current
@@ -74,6 +78,7 @@ export const useEmailVerification = () => {
   // 다시 받으면 진행 중이던 확인 요청도 버림 (이전 번호는 서버에서도 무효가 됨)
   const sendCode = async (email: string): Promise<VerificationResult> => {
     const mySeq = startGeneration()
+    sendingRef.current = true
     setIsSending(true)
     try {
       await requestEmailVerificationCode(email)
@@ -88,14 +93,18 @@ export const useEmailVerification = () => {
       if (retryAfter) startCooldown(retryAfter)
       throw error
     } finally {
-      if (mySeq === seq.current) setIsSending(false)
+      if (mySeq === seq.current) {
+        sendingRef.current = false
+        setIsSending(false)
+      }
     }
   }
 
   // 인증번호 확인. 맞으면 토큰을 받아 인증 완료 상태가 됨
   const verify = async (code: string): Promise<VerificationResult> => {
     if (state.phase !== 'sent' || !state.email) return 'stale'
-    if (verifyingRef.current) return 'busy'
+    // 이미 확인 중이거나 번호를 다시 받는 중이면 보내지 않음
+    if (verifyingRef.current || sendingRef.current) return 'busy'
     verifyingRef.current = true
     const mySeq = seq.current
     const email = state.email
