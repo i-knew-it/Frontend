@@ -60,8 +60,10 @@ const LoginPage = () => {
   const [serverError, setServerError] = useState<string | null>(null)
   const [pendingRestore, setPendingRestore] = useState<PendingRestore | null>(null)
   const [isRestoring, setIsRestoring] = useState(false)
-  // 같은 렌더 안에서 되살리기 요청이 두 번 나가지 않게 (state는 다음 렌더에 바뀌므로 ref로 막음)
-  const restoringRef = useRef(false)
+  // 로그인과 되살리기가 함께 쓰는 잠금: 둘 중 하나만, 한 번만 진행
+  // (겹치면 늦게 온 되살리기 응답이 방금 로그인한 다른 계정을 덮어쓸 수 있음. state는 다음 렌더에 바뀌므로 ref로 막음)
+  // 성공하면 화면이 바뀌므로 풀지 않고, 실패했을 때만 풀어서 다시 시도할 수 있게 함
+  const busyRef = useRef(false)
 
   const {
     register,
@@ -70,12 +72,15 @@ const LoginPage = () => {
   } = useForm<LoginForm>({ resolver: zodResolver(loginSchema) })
 
   const onSubmit = async (values: LoginForm) => {
+    if (busyRef.current) return
+    busyRef.current = true
     setServerError(null)
     setPendingRestore(null)
     try {
       // 저장만 하면 PublicRoute가 /home 또는 /onboarding으로 이동시킴
       saveAuth(await login(values))
     } catch (error) {
+      busyRef.current = false
       // 탈퇴 유예 중인 계정: 되살리기를 안내 (서버는 비밀번호가 맞을 때만 이 응답을 줌)
       if (getApiErrorCode(error) === PENDING_DELETION) {
         setPendingRestore({ email: values.email, password: values.password, message: getApiErrorMessage(error) })
@@ -87,23 +92,24 @@ const LoginPage = () => {
   }
 
   const handleRestore = async () => {
-    if (!pendingRestore || restoringRef.current) return
+    if (!pendingRestore || busyRef.current) return
     setServerError(null)
-    restoringRef.current = true
+    busyRef.current = true
     setIsRestoring(true)
     try {
       // 되살리면 바로 로그인됨 (저장하면 PublicRoute가 이동시킴)
       saveAuth(await restoreAccount({ email: pendingRestore.email, password: pendingRestore.password }))
     } catch (error) {
       setServerError(getApiErrorMessage(error))
-      restoringRef.current = false
+      busyRef.current = false
       setIsRestoring(false)
     }
   }
 
   return (
     <AuthLayout title="로그인" description="오늘의 질문이 기다리고 있어요.">
-      <form className="grid gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
+      {/* 제출할 때 handleSubmit을 부름 (렌더 중에 onSubmit을 감싸 넘기면, 잠금 ref를 렌더 중에 읽는 것으로 보는 린트 규칙에 걸림) */}
+      <form className="grid gap-5" onSubmit={(e) => void handleSubmit(onSubmit)(e)} noValidate>
         {justReset && (
           <p role="status" className="rounded-2xl bg-muted px-4 py-3 text-sm">
             비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.
@@ -128,7 +134,7 @@ const LoginPage = () => {
         {pendingRestore && (
           <div role="status" className="grid gap-3 rounded-2xl bg-muted px-4 py-3 text-sm">
             <p>{pendingRestore.message}</p>
-            <Button type="button" className="w-full" disabled={isRestoring} onClick={() => void handleRestore()}>
+            <Button type="button" className="w-full" disabled={isRestoring || isSubmitting} onClick={() => void handleRestore()}>
               {isRestoring ? '되살리는 중…' : '계정 되살리기'}
             </Button>
           </div>
@@ -156,7 +162,7 @@ const LoginPage = () => {
             비밀번호를 잊으셨나요?
           </Link>
         </div>
-        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
+        <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || isRestoring}>
           {isSubmitting ? '로그인 중…' : '로그인'}
         </Button>
       </form>

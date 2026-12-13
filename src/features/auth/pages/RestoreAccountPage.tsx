@@ -110,7 +110,8 @@ const RestoreAccountPage = () => {
           autoComplete="email"
           placeholder="name@example.com"
           value={email}
-          disabled={isRestoring}
+          // 보내는 동안은 고칠 수 없게 함 (응답이 오면 보낸 이메일을 기억하는데, 그사이 고치면 화면과 요청 이메일이 달라짐)
+          disabled={isRestoring || isSending}
           error={emailError ?? undefined}
           onChange={(e) => {
             setEmail(e.target.value)
