@@ -15,6 +15,29 @@ export interface SignupRequest {
   password: string
   passwordConfirm: string
   nickname: string
+  // 이메일 인증(verifyEmail)에서 받은 토큰. 없거나 만료·다른 이메일이면 400 EMAIL_VERIFICATION_REQUIRED
+  verificationToken: string
+}
+
+// 가입 전 이메일 인증번호 발송 (6자리, 10분 유효)
+// 409 EMAIL_ALREADY_EXISTS: 이미 가입된 이메일 / 409 ACCOUNT_PENDING_DELETION: 탈퇴 유예 중인 이메일 (메일을 보내지 않음)
+// 429 TOO_MANY_REQUESTS: 60초 안에 다시 요청했거나 1시간에 5회 초과 (Retry-After 헤더에 남은 초)
+export const requestEmailVerificationCode = async (email: string): Promise<void> => {
+  await apiClient.post('/auth/verify-email/code', { email })
+}
+
+export interface VerifyEmailResponse {
+  // 가입 요청에 그대로 실어 보냄
+  verificationToken: string
+  // 토큰 유효 시간(초, 기본 30분). 지나면 다시 인증해야 함
+  expiresInSeconds: number
+}
+
+// 인증번호 확인 → 가입용 인증 토큰 (번호는 확인과 함께 소모됨)
+// 400 EMAIL_CODE_INVALID: 틀림·만료·5번 틀려서 무효 (서버가 구분해 주지 않음 → 새로 받으라고 안내)
+export const verifyEmail = async (email: string, code: string): Promise<VerifyEmailResponse> => {
+  const res = await apiClient.post<VerifyEmailResponse>('/auth/verify-email', { email, code })
+  return res.data
 }
 
 // 닉네임 중복 확인 (참고용: 확인한 뒤 가입 전에 다른 사람이 먼저 쓰면 가입이 409 NICKNAME_ALREADY_EXISTS로 실패함)

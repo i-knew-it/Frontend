@@ -9,10 +9,18 @@ import FormField from '@/features/auth/components/FormField'
 import SocialLoginButtons from '@/features/auth/components/SocialLoginButtons'
 import { Button } from '@/components/ui/button'
 import { getApiErrorCode, getApiErrorMessage } from '@/utils/apiError'
-import { signupSchema, type SignupForm } from '@/features/auth/schemas'
+import { emailCodeSchema, signupSchema, type SignupForm } from '@/features/auth/schemas'
+import { useEmailVerification } from '@/features/auth/hooks/useEmailVerification'
+
+// 가입할 수 없는 이메일이라 이메일 입력칸 아래에 보여 줄 에러 (이미 가입됨, 탈퇴 유예 중)
+const EMAIL_FIELD_ERROR_CODES = ['EMAIL_ALREADY_EXISTS', 'ACCOUNT_PENDING_DELETION']
 
 const SignUpPage = () => {
   const [serverError, setServerError] = useState<string | null>(null)
+  // 이메일 인증번호 입력칸 (가입 폼과 따로 둠: 가입 요청에는 번호가 아니라 인증 토큰이 들어감)
+  const [code, setCode] = useState('')
+  const [codeError, setCodeError] = useState<string | null>(null)
+  const verification = useEmailVerification()
   // 사용 가능하다고 확인된 닉네임 (입력이 바뀌면 더 이상 맞지 않으므로 닉네임과 함께 보관)
   const [availableNickname, setAvailableNickname] = useState<string | null>(null)
   const [isChecking, setIsChecking] = useState(false)
@@ -30,6 +38,7 @@ const SignUpPage = () => {
     formState: { errors, isSubmitting },
   } = useForm<SignupForm>({ resolver: zodResolver(signupSchema) })
 
+  const emailField = register('email')
   const nicknameField = register('nickname')
   const nicknameValue = (useWatch({ control, name: 'nickname' }) ?? '').trim()
 
@@ -53,17 +62,64 @@ const SignUpPage = () => {
     }
   }
 
+  // [인증번호 받기] / [다시 받기]. 이메일 형식이 맞을 때만 보냄
+  const handleSendCode = async () => {
+    if (!(await trigger('email'))) return
+    setCode('')
+    setCodeError(null)
+    try {
+      await verification.sendCode(getValues('email').trim())
+    } catch (error) {
+      // 이미 가입됨·탈퇴 유예 중·너무 자주 요청(429)·형식 오류 모두 이메일 칸 아래에 서버 문구로 보여 줌
+      setError('email', { type: 'server', message: getApiErrorMessage(error) })
+    }
+  }
+
+  // [확인]: 번호 형식을 먼저 보고, 맞으면 서버에 확인
+  const handleVerifyCode = async () => {
+    const parsed = emailCodeSchema.safeParse(code)
+    if (!parsed.success) {
+      setCodeError(parsed.error.issues[0].message)
+      return
+    }
+    setCodeError(null)
+    try {
+      await verification.verify(parsed.data)
+      setCode('')
+    } catch (error) {
+      // 400 EMAIL_CODE_INVALID: 틀림·만료·5번 틀림 (서버 문구가 "다시 받아주세요"까지 안내함)
+      setCodeError(getApiErrorMessage(error))
+    }
+  }
+
   const onSubmit = async (values: SignupForm) => {
     setServerError(null)
+    // 지금 입력칸의 이메일로 인증을 마쳤는지 확인 (인증 뒤 이메일을 바꿨거나 30분이 지났으면 다시 인증)
+    const verificationToken = verification.getTokenFor(values.email)
+    if (!verificationToken) {
+      const expired = verification.phase === 'verified'
+      if (expired) verification.reset()
+      setError('email', {
+        type: 'server',
+        message: expired ? '인증 시간이 지났어요. 인증번호를 다시 받아 주세요.' : '이메일 인증을 먼저 해 주세요.',
+      })
+      return
+    }
     try {
       // 가입하면 바로 로그인된 상태. 저장하면 PublicRoute가 /onboarding으로 이동시킴
-      saveAuth(await signup(values))
+      saveAuth(await signup({ ...values, verificationToken }))
     } catch (error) {
-      // 이메일·닉네임 중복은 해당 입력칸 아래에 보여줌
+      // 이메일·닉네임 문제는 해당 입력칸 아래에 보여줌
       // (닉네임은 확인한 뒤 다른 사람이 먼저 쓴 경우에도 여기서 알게 됨)
       const code = getApiErrorCode(error)
-      if (code === 'EMAIL_ALREADY_EXISTS') {
-        setError('email', { message: getApiErrorMessage(error) })
+      if (code && EMAIL_FIELD_ERROR_CODES.includes(code)) {
+        setError('email', { type: 'server', message: getApiErrorMessage(error) })
+        return
+      }
+      // 서버가 인증 토큰을 받아 주지 않음 (만료 등) → 인증을 처음부터 다시
+      if (code === 'EMAIL_VERIFICATION_REQUIRED') {
+        verification.reset()
+        setError('email', { type: 'server', message: getApiErrorMessage(error) })
         return
       }
       if (code === 'NICKNAME_ALREADY_EXISTS') {
@@ -86,8 +142,73 @@ const SignUpPage = () => {
           autoComplete="email"
           placeholder="name@example.com"
           error={errors.email?.message}
-          {...register('email')}
+          success={verification.phase === 'verified' ? '인증된 이메일이에요.' : undefined}
+          description={verification.phase === 'sent' ? '메일로 인증번호를 보냈어요. 10분 안에 입력해 주세요.' : undefined}
+          action={
+            verification.phase !== 'verified' && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 shrink-0"
+                disabled={verification.isSending || verification.cooldownSeconds > 0}
+                onClick={() => void handleSendCode()}
+              >
+                {verification.isSending
+                  ? '보내는 중…'
+                  : verification.cooldownSeconds > 0
+                    ? `다시 받기 (${verification.cooldownSeconds}초)`
+                    : verification.phase === 'sent'
+                      ? '다시 받기'
+                      : '인증번호 받기'}
+              </Button>
+            )
+          }
+          {...emailField}
+          onChange={(e) => {
+            void emailField.onChange(e)
+            // 이메일을 고치면 이전 이메일로 진행한 인증은 무효 (다른 주소로 가입되는 일 방지)
+            if (verification.phase !== 'idle' || verification.isSending) {
+              verification.reset()
+              setCode('')
+              setCodeError(null)
+            }
+            if (errors.email?.type === 'server') clearErrors('email')
+          }}
         />
+        {verification.phase === 'sent' && (
+          <FormField
+            id="emailCode"
+            label="인증번호"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            placeholder="6자리 숫자"
+            value={code}
+            error={codeError ?? undefined}
+            onChange={(e) => {
+              setCode(e.target.value)
+              setCodeError(null)
+            }}
+            // 번호 칸에서 Enter를 누르면 가입이 아니라 번호 확인
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                void handleVerifyCode()
+              }
+            }}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 shrink-0"
+                disabled={verification.isVerifying || code.trim().length === 0}
+                onClick={() => void handleVerifyCode()}
+              >
+                {verification.isVerifying ? '확인 중…' : '확인'}
+              </Button>
+            }
+          />
+        )}
         <FormField
           id="nickname"
           label="닉네임"

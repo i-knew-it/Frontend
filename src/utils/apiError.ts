@@ -12,6 +12,13 @@ export const DEFAULT_ERROR_MESSAGE = '서버에 연결하지 못했어요. 잠�
 export const getApiErrorCode = (error: unknown): string | undefined =>
   axios.isAxiosError<ApiErrorBody>(error) ? error.response?.data?.error?.code : undefined
 
+// 429 응답의 Retry-After 헤더(초). 없거나 숫자가 아니면 undefined
+export const getRetryAfterSeconds = (error: unknown): number | undefined => {
+  if (!axios.isAxiosError(error)) return undefined
+  const seconds = Number(error.response?.headers?.['retry-after'])
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : undefined
+}
+
 // 화면에 보여줄 문구
 // 서버 message는 한국어라 그대로 쓰고, 없으면(네트워크 오류 등) 기본 문구
 export const getApiErrorMessage = (error: unknown): string =>

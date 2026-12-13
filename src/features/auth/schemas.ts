@@ -51,6 +51,12 @@ export const signupSchema = z
     path: ['passwordConfirm'],
   })
 
+// 메일로 받은 6자리 숫자 (앞자리가 0일 수 있어서 숫자가 아닌 문자열로 다룸)
+export const emailCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, '메일로 받은 6자리 숫자를 입력해 주세요.')
+
 export const forgotPasswordSchema = z.object({ email })
 
 // 새 비밀번호도 가입 때와 같은 규칙
