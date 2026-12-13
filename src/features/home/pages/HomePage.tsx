@@ -40,8 +40,8 @@ const HomePage = () => {
         학습 기록 보기
       </Link>
 
-      <Link to="/settings/notifications" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
-        알림 설정
+      <Link to="/settings" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
+        설정
       </Link>
 
       {/* 임시: 로그인 흐름 테스트용 로그아웃 버튼 */}

@@ -79,8 +79,8 @@ const NotificationSettingsPage = () => {
   return (
     <main className="grid gap-6 px-6 py-8">
       <header>
-        <Link to="/home" className="w-fit text-sm text-muted-foreground">
-          ← 홈
+        <Link to="/settings" className="w-fit text-sm text-muted-foreground">
+          ← 설정
         </Link>
         <h1 className="mt-4 text-2xl font-semibold">알림 설정</h1>
       </header>

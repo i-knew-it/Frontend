@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link, useSearchParams } from 'react-router-dom'
 import { login, saveAuth } from '@/features/auth/api'
+import { clearAccountDeletedNotice, hasAccountDeletedNotice } from '@/features/auth/accountDeletedNotice'
 import AuthLayout from '@/features/auth/components/AuthLayout'
 import FormError from '@/components/common/FormError'
 import FormField from '@/features/auth/components/FormField'
@@ -31,6 +32,9 @@ const LoginPage = () => {
 
   // 비밀번호 재설정을 마치고 돌아온 경우 (/login?reset=1)
   const justReset = searchParams.get('reset') === '1'
+  // 회원 탈퇴를 마치고 온 경우: 한 번만 보여 주고 표시는 지움 (새로고침하면 사라짐)
+  const [justDeleted] = useState(hasAccountDeletedNotice)
+  useEffect(() => clearAccountDeletedNotice(), [])
 
   const [serverError, setServerError] = useState<string | null>(null)
 
@@ -57,6 +61,11 @@ const LoginPage = () => {
         {justReset && (
           <p role="status" className="rounded-2xl bg-muted px-4 py-3 text-sm">
             비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.
+          </p>
+        )}
+        {justDeleted && (
+          <p role="status" className="rounded-2xl bg-muted px-4 py-3 text-sm">
+            탈퇴했어요. 30일 안에 같은 계정으로 로그인하면 되살릴 수 있어요.
           </p>
         )}
         <FormError message={serverError ?? oauthError} />
