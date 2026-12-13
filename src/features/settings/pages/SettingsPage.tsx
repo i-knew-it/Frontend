@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import ErrorRetry from '@/components/common/ErrorRetry'
 import { useMe } from '@/features/auth/hooks/useMe'
 
 const PROVIDER_LABELS = {
@@ -14,7 +15,7 @@ const MENU = [
 
 // 설정 (/settings): 설정 화면들로 가는 목록과 계정 정보
 const SettingsPage = () => {
-  const { data: me } = useMe()
+  const { data: me, isPending, isError, error, refetch } = useMe()
 
   return (
     <main className="grid gap-6 px-6 py-8">
@@ -36,14 +37,15 @@ const SettingsPage = () => {
 
       <section className="grid gap-1 rounded-3xl border border-border p-5">
         <h2 className="font-medium">계정</h2>
-        {me ? (
+        {/* 받아 둔 정보가 있으면 다시 받다가 실패해도 그대로 보여 줌 */}
+        {me && (
           <p className="text-sm text-muted-foreground">
             {me.email}
             {me.provider && ` · ${PROVIDER_LABELS[me.provider]}`}
           </p>
-        ) : (
-          <div className="h-5 w-48 animate-pulse rounded bg-muted" aria-label="불러오는 중" />
         )}
+        {isPending && <div className="h-5 w-48 animate-pulse rounded bg-muted" aria-label="불러오는 중" />}
+        {isError && !me && <ErrorRetry error={error} onRetry={() => void refetch()} />}
       </section>
 
       <Link to="/settings/delete-account" className="w-fit text-sm text-muted-foreground underline underline-offset-4">

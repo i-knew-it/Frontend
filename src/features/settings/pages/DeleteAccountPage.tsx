@@ -8,7 +8,6 @@ import { markAccountDeleted } from '@/features/auth/accountDeletedNotice'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useMe } from '@/features/auth/hooks/useMe'
 import { emailCodeSchema } from '@/features/auth/schemas'
-import { removeStoredDeviceToken } from '@/features/notification/deviceToken'
 import { deleteAccount, sendDeletionCode } from '@/features/settings/api'
 import { getApiErrorCode, getApiErrorMessage, getRetryAfterSeconds } from '@/utils/apiError'
 
@@ -129,10 +128,11 @@ const DeleteAccountPage = () => {
       return
     }
 
-    // 서버가 이 계정의 모든 기기 로그인과 푸시 토큰을 지웠으므로, 이 기기에 남은 값도 비움
-    // (요청하는 사이 다른 계정으로 바뀌었다면 그 계정은 건드리지 않음)
+    // 서버가 이 계정의 모든 기기 로그인과 푸시 토큰을 지웠으므로 이 기기에서 따로 지울 것은 없음
+    // (저장해 둔 기기 토큰은 지우지 않음: 응답이 늦게 오는 사이 다른 계정이 같은 기기에 토큰을 등록했을 수 있음.
+    //  남아 있어도 다음 로그아웃 때 이미 없는 토큰의 삭제 요청이 한 번 갈 뿐이라 해가 없음)
+    // 요청하는 사이 다른 계정으로 바뀌었다면 그 계정은 건드리지 않음
     // 로그인 상태를 비우면 보호 라우트가 로그인 화면으로 보내고, 로그인 화면이 남겨 둔 표시를 보고 안내함
-    removeStoredDeviceToken()
     const { user, clearAuth } = useAuthStore.getState()
     if (user?.id === startUserId) {
       markAccountDeleted()

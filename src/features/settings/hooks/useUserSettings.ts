@@ -24,7 +24,13 @@ export const useUpdateUserSettings = () => {
 
   return useMutation({
     mutationFn: ({ body }: { body: UserSettingsUpdate; userId: string | undefined }) => updateUserSettings(body),
-    onSuccess: (data, { userId }) => queryClient.setQueryData([...USER_SETTINGS_KEY, userId], data),
+    // 진행 중인 조회를 먼저 취소한 뒤 저장 결과를 넣음
+    // (화면에 다시 들어와 뒤에서 돌던 조회가 저장보다 늦게 끝나면, 저장한 값을 옛날 값으로 덮어쓰므로)
+    onSuccess: async (data, { userId }) => {
+      const key = [...USER_SETTINGS_KEY, userId]
+      await queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData(key, data)
+    },
     // 실패했을 때도 서버의 실제 값으로 화면을 맞춤
     onError: () => void queryClient.invalidateQueries({ queryKey: USER_SETTINGS_KEY }),
   })

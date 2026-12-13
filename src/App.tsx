@@ -7,6 +7,7 @@ import AuthCallbackPage from '@/features/auth/pages/AuthCallbackPage'
 import ForgotPasswordPage from '@/features/auth/pages/ForgotPasswordPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
 import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage'
+import RestoreAccountPage from '@/features/auth/pages/RestoreAccountPage'
 import SignUpPage from '@/features/auth/pages/SignUpPage'
 import OnboardingPage from '@/features/onboarding/pages/OnboardingPage'
 import HomePage from '@/features/home/pages/HomePage'
@@ -28,6 +29,7 @@ const App = () => {
             <Route element={<PublicRoute />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignUpPage />} />
+              <Route path="/restore-account" element={<RestoreAccountPage />} />
             </Route>
 
             {/* 로그인한 사용자만 */}

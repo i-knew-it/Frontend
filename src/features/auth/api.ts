@@ -58,6 +58,24 @@ export const login = async (body: LoginRequest): Promise<AuthResponse> => {
   return res.data
 }
 
+// 탈퇴 유예(30일) 중인 계정 복구용 인증번호 받기 (비밀번호가 없는 구글 계정용, 10분 유효)
+// 가입·탈퇴 여부를 알려 주지 않으려고 결과와 상관없이 항상 204 (유예 중인 비밀번호 없는 계정일 때만 실제로 보냄)
+// 429 TOO_MANY_REQUESTS: 같은 IP에서 분당 20회 초과
+export const sendRestoreCode = async (email: string): Promise<void> => {
+  await apiClient.post('/auth/account/restore/code', { email })
+}
+
+// 비밀번호로 가입한 계정은 password, 구글 계정은 메일로 받은 code
+export type RestoreAccountRequest = { email: string } & ({ password: string } | { code: string })
+
+// 탈퇴 유예 중인 계정을 되살리고 바로 로그인 (응답은 로그인과 같음)
+// 400 EMAIL_CODE_INVALID: 인증번호 오답·만료, 401 INVALID_CREDENTIALS: 유예 중인 계정이 없거나 비밀번호 불일치
+// 429 TOO_MANY_REQUESTS: 로그인과 같은 시도 제한
+export const restoreAccount = async (body: RestoreAccountRequest): Promise<AuthResponse> => {
+  const res = await apiClient.post<AuthResponse>('/auth/account/restore', body)
+  return res.data
+}
+
 export const signup = async (body: SignupRequest): Promise<AuthResponse> => {
   const res = await apiClient.post<AuthResponse>('/auth/signup', body)
   return res.data

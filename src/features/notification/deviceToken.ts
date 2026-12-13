@@ -23,7 +23,7 @@ export const storeDeviceToken = (token: string): void => {
   }
 }
 
-export const removeStoredDeviceToken = (): void => {
+const removeStoredDeviceToken = (): void => {
   try {
     localStorage.removeItem(TOKEN_STORAGE_KEY)
   } catch {
