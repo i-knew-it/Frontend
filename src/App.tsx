@@ -7,12 +7,16 @@ import AuthCallbackPage from '@/features/auth/pages/AuthCallbackPage'
 import ForgotPasswordPage from '@/features/auth/pages/ForgotPasswordPage'
 import LoginPage from '@/features/auth/pages/LoginPage'
 import ResetPasswordPage from '@/features/auth/pages/ResetPasswordPage'
+import RestoreAccountPage from '@/features/auth/pages/RestoreAccountPage'
 import SignUpPage from '@/features/auth/pages/SignUpPage'
 import OnboardingPage from '@/features/onboarding/pages/OnboardingPage'
 import HomePage from '@/features/home/pages/HomePage'
 import HistoryPage from '@/features/history/pages/HistoryPage'
 import NotePage from '@/features/note/pages/NotePage'
 import NotificationSettingsPage from '@/features/notification/pages/NotificationSettingsPage'
+import DeleteAccountPage from '@/features/settings/pages/DeleteAccountPage'
+import SettingsPage from '@/features/settings/pages/SettingsPage'
+import StudySettingsPage from '@/features/settings/pages/StudySettingsPage'
 import TodayQuestionPage from '@/features/question/pages/TodayQuestionPage'
 
 const App = () => {
@@ -25,6 +29,7 @@ const App = () => {
             <Route element={<PublicRoute />}>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignUpPage />} />
+              <Route path="/restore-account" element={<RestoreAccountPage />} />
             </Route>
 
             {/* 로그인한 사용자만 */}
@@ -34,7 +39,10 @@ const App = () => {
               <Route path="/question" element={<TodayQuestionPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/notes/:answerId" element={<NotePage />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/study" element={<StudySettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationSettingsPage />} />
+              <Route path="/settings/delete-account" element={<DeleteAccountPage />} />
               {/* 예전 피드백 화면 주소: 이제 질문 대화 화면 하나로 합쳐짐 */}
               <Route path="/answers/:answerId" element={<Navigate to="/question" replace />} />
             </Route>
