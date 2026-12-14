@@ -38,7 +38,15 @@ export const useChangeCardStatus = () => {
     // userId는 요청할 때의 값을 함께 넘김 (응답이 늦게 와도 그때 계정의 목록에만 반영)
     mutationFn: ({ cardId, status }: { cardId: string; status: ReviewStatus; userId: string }) =>
       changeCardStatus(cardId, status),
-    onSuccess: (updated, { userId }) => {
+    onSuccess: async (updated, { userId }) => {
+      const userLists = {
+        queryKey: [...CARDS_KEY, 'list'],
+        predicate: (query: { queryKey: readonly unknown[] }) => query.queryKey.at(-1) === userId,
+      }
+      // 다음 페이지를 받는 중이면 먼저 취소함
+      // (그 요청이 늦게 끝나면 바꾸기 전 상태로 목록 전체를 덮어씀. 취소된 페이지는 화면이 다시 요청함)
+      await queryClient.cancelQueries(userLists)
+
       const replace = (data: InfiniteData<CardListResponse> | undefined) =>
         data && {
           ...data,
@@ -48,10 +56,7 @@ export const useChangeCardStatus = () => {
           })),
         }
       // 분야 필터별 목록이 여러 개일 수 있어서, 이 계정의 카드 목록 전부에서 바꿈
-      queryClient.setQueriesData<InfiniteData<CardListResponse>>(
-        { queryKey: [...CARDS_KEY, 'list'], predicate: (query) => query.queryKey.at(-1) === userId },
-        replace,
-      )
+      queryClient.setQueriesData<InfiniteData<CardListResponse>>(userLists, replace)
       // 순서가 바뀌었을 수 있으니 오래된 것으로 표시만 함 (지금 바로 다시 받으면 보던 순서가 흔들림)
       void queryClient.invalidateQueries({ queryKey: [...CARDS_KEY, 'list'], refetchType: 'none' })
     },

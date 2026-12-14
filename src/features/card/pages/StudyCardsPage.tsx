@@ -57,17 +57,22 @@ const StudyCardsPage = () => {
     isFetchNextPageError,
   } = useCardList(conceptTag)
   const statusMutation = useChangeCardStatus()
-  const [statusError, setStatusError] = useState<string | null>(null)
+  // 오류는 요청한 카드에 묶어 둠 (다른 카드로 넘어간 뒤 늦게 실패해도 그 카드 아래에 뜨지 않게)
+  const [statusError, setStatusError] = useState<{ cardId: string; message: string } | null>(null)
   // 같은 렌더 안에서 상태 변경이 두 번 나가지 않게 (state는 다음 렌더에 바뀌므로 ref로 막음)
   const changingRef = useRef(false)
 
   const cards = data?.pages.flatMap((page) => page.items) ?? []
   // 위치는 번호가 아니라 카드 id로 기억함 (목록을 새로 받아 순서가 바뀌어도 보던 카드를 그대로 보여 줌)
   const foundIndex = cardParam ? cards.findIndex((card) => card.cardId === cardParam) : -1
+  // 주소의 카드가 아직 받지 않은 뒤쪽 페이지에 있을 수 있음 → 찾을 때까지 다음 페이지를 받음
+  // (다음 페이지가 실패하면 찾기를 멈추고 첫 카드를 보여 줌)
+  const isSeekingCard = !!cardParam && foundIndex === -1 && hasNextPage && !isFetchNextPageError
   const index = foundIndex === -1 ? 0 : foundIndex
-  const card = cards[index]
+  const card = isSeekingCard ? undefined : cards[index]
 
   // 일부 값만 바꾸고 나머지는 유지 (replace: 카드를 넘길 때마다 방문 기록이 쌓이지 않게)
+  // 이펙트에서도 쓰므로 ref로 최신 함수를 들고 있음
   const updateParams = (changes: Record<string, string | undefined>) => {
     setSearchParams(
       (prev) => {
@@ -79,10 +84,14 @@ const StudyCardsPage = () => {
     )
   }
 
+  const updateParamsRef = useRef(updateParams)
+  useEffect(() => {
+    updateParamsRef.current = updateParams
+  })
+
   const goTo = (nextIndex: number) => {
     const next = cards[nextIndex]
     if (!next) return
-    setStatusError(null)
     updateParams({ card: next.cardId })
   }
   const canGoPrev = index > 0
@@ -95,11 +104,18 @@ const StudyCardsPage = () => {
       !isFetchingNextPage &&
       !isFetchNextPageError &&
       cards.length > 0 &&
-      index >= cards.length - PREFETCH_REMAINING
+      (isSeekingCard || index >= cards.length - PREFETCH_REMAINING)
     ) {
       void fetchNextPage()
     }
-  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, cards.length, index, fetchNextPage])
+  }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, cards.length, index, isSeekingCard, fetchNextPage])
+
+  // 보여 주는 카드를 주소에 기록함 (주소에 카드가 없거나, 끝까지 찾아도 없는 카드일 때)
+  // 그래야 첫 카드에서 노트로 갔다가 돌아와도, 그사이 순서가 바뀌었든 같은 카드가 보임
+  const shownCardId = card?.cardId
+  useEffect(() => {
+    if (shownCardId && shownCardId !== cardParam) updateParamsRef.current({ card: shownCardId })
+  }, [shownCardId, cardParam])
 
   // 키보드 ←/→ 로 넘기기
   const goToRef = useRef(goTo)
@@ -141,16 +157,17 @@ const StudyCardsPage = () => {
   // 누른 상태를 다시 누르면 표시 해제 (DEFAULT)
   const changeStatus = async (status: Exclude<ReviewStatus, 'DEFAULT'>) => {
     if (!card || !userId || changingRef.current) return
+    const cardId = card.cardId
     changingRef.current = true
     setStatusError(null)
     try {
       await statusMutation.mutateAsync({
-        cardId: card.cardId,
+        cardId,
         status: card.reviewStatus === status ? 'DEFAULT' : status,
         userId,
       })
     } catch (error) {
-      setStatusError(getApiErrorMessage(error))
+      setStatusError({ cardId, message: getApiErrorMessage(error) })
       // 403: 이미 없는 카드 → 목록을 새로 받음
       if (getApiErrorCode(error) === 'FORBIDDEN') void refetch()
     } finally {
@@ -167,7 +184,6 @@ const StudyCardsPage = () => {
         aria-pressed={selected}
         // 분야를 바꾸면 그 분야의 첫 카드부터
         onClick={() => {
-          setStatusError(null)
           updateParams({ tag, card: undefined })
         }}
         className={cn(
@@ -200,7 +216,7 @@ const StudyCardsPage = () => {
         {FILTER_TAGS.map((tag) => filterButton(tag, CONCEPT_TAG_LABELS[tag]))}
       </div>
 
-      {isPending && <p className="text-sm text-muted-foreground">카드를 불러오는 중…</p>}
+      {(isPending || isSeekingCard) && <p className="text-sm text-muted-foreground">카드를 불러오는 중…</p>}
 
       {isError && cards.length === 0 && <ErrorRetry error={error} onRetry={() => void refetch()} />}
 
@@ -254,7 +270,7 @@ const StudyCardsPage = () => {
               )
             })}
           </div>
-          <FormError message={statusError} />
+          <FormError message={statusError?.cardId === card.cardId ? statusError.message : null} />
 
           <div className="flex items-center justify-between">
             <Button type="button" variant="ghost" disabled={!canGoPrev} onClick={() => goTo(index - 1)}>
