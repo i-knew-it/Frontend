@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { logout } from '@/features/auth/api'
+import { useLogout } from '@/features/auth/hooks/useLogout'
 import FormError from '@/components/common/FormError'
 import StreakCard from '@/features/home/components/StreakCard'
 import TodayQuestionCard from '@/features/home/components/TodayQuestionCard'
@@ -8,20 +7,10 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { cn } from 'cn'
 import { useAuthStore } from '@/features/auth/authStore'
-import { getApiErrorMessage } from '@/utils/apiError'
 
 const HomePage = () => {
   const nickname = useAuthStore((state) => state.user?.nickname)
-  const [logoutError, setLogoutError] = useState<string | null>(null)
-
-  const handleLogout = async () => {
-    setLogoutError(null)
-    try {
-      await logout()
-    } catch (error) {
-      setLogoutError(getApiErrorMessage(error))
-    }
-  }
+  const { handleLogout, isLoggingOut, error: logoutError } = useLogout()
 
   return (
     <main className="grid gap-4 px-6 py-8">
@@ -47,15 +36,20 @@ const HomePage = () => {
         스터디 카드
       </Link>
 
-      <Link to="/settings" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
-        설정
+      <Link to="/mypage" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
+        마이페이지
       </Link>
 
       {/* 임시: 로그인 흐름 테스트용 로그아웃 버튼 */}
       <div className="mt-4 grid gap-2">
         <FormError message={logoutError} />
-        <Button variant="ghost" className="w-fit text-muted-foreground" onClick={() => void handleLogout()}>
-          로그아웃
+        <Button
+          variant="ghost"
+          className="w-fit text-muted-foreground"
+          disabled={isLoggingOut}
+          onClick={() => void handleLogout()}
+        >
+          {isLoggingOut ? '로그아웃 중…' : '로그아웃'}
         </Button>
       </div>
     </main>
