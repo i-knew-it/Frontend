@@ -40,6 +40,13 @@ const HomePage = () => {
         학습 기록 보기
       </Link>
 
+      <Link
+        to="/cards"
+        className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}
+      >
+        스터디 카드
+      </Link>
+
       <Link to="/settings" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
         설정
       </Link>
