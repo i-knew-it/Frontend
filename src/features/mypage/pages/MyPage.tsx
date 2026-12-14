@@ -1,15 +1,13 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import FormError from '@/components/common/FormError'
 import { Button } from '@/components/ui/button'
-import { logout } from '@/features/auth/api'
+import { useLogout } from '@/features/auth/hooks/useLogout'
 import { useMe } from '@/features/auth/hooks/useMe'
 import FieldStats from '@/features/mypage/components/FieldStats'
 import GrassChart from '@/features/mypage/components/GrassChart'
 import ProfileSection from '@/features/mypage/components/ProfileSection'
 import { useUserStats } from '@/features/mypage/hooks/useMyPage'
-import { getApiErrorMessage } from '@/utils/apiError'
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <section className="grid gap-4 rounded-3xl border border-border p-5">
@@ -22,16 +20,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 const MyPage = () => {
   const me = useMe()
   const stats = useUserStats()
-  const [logoutError, setLogoutError] = useState<string | null>(null)
-
-  const handleLogout = async () => {
-    setLogoutError(null)
-    try {
-      await logout()
-    } catch (error) {
-      setLogoutError(getApiErrorMessage(error))
-    }
-  }
+  const { handleLogout, isLoggingOut, error: logoutError } = useLogout()
 
   const tiles = stats.data && [
     { label: '학습한 날', value: `${stats.data.totalLearnedDays}일` },
@@ -95,8 +84,13 @@ const MyPage = () => {
 
       <div className="grid gap-2">
         <FormError message={logoutError} />
-        <Button variant="ghost" className="w-fit text-muted-foreground" onClick={() => void handleLogout()}>
-          로그아웃
+        <Button
+          variant="ghost"
+          className="w-fit text-muted-foreground"
+          disabled={isLoggingOut}
+          onClick={() => void handleLogout()}
+        >
+          {isLoggingOut ? '로그아웃 중…' : '로그아웃'}
         </Button>
       </div>
     </main>
