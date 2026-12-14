@@ -59,6 +59,14 @@ export const useChangeCardStatus = () => {
       queryClient.setQueriesData<InfiniteData<CardListResponse>>(userLists, replace)
       // 순서가 바뀌었을 수 있으니 오래된 것으로 표시만 함 (지금 바로 다시 받으면 보던 순서가 흔들림)
       void queryClient.invalidateQueries({ queryKey: [...CARDS_KEY, 'list'], refetchType: 'none' })
+      // 위에서 함께 취소된 "아직 데이터가 없는" 목록은 다시 받음
+      // (요청 중에 다른 분야로 바꿨다면 그 분야의 첫 조회도 취소돼서, 다시 받지 않으면 계속 비어 있음)
+      // 이미 받은 목록은 건드리지 않아 보던 순서가 유지됨
+      void queryClient.refetchQueries({
+        queryKey: [...CARDS_KEY, 'list'],
+        type: 'active',
+        predicate: (query) => query.queryKey.at(-1) === userId && query.state.data === undefined,
+      })
     },
   })
 }

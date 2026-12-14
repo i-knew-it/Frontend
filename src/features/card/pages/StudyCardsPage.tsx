@@ -66,10 +66,12 @@ const StudyCardsPage = () => {
   // 위치는 번호가 아니라 카드 id로 기억함 (목록을 새로 받아 순서가 바뀌어도 보던 카드를 그대로 보여 줌)
   const foundIndex = cardParam ? cards.findIndex((card) => card.cardId === cardParam) : -1
   // 주소의 카드가 아직 받지 않은 뒤쪽 페이지에 있을 수 있음 → 찾을 때까지 다음 페이지를 받음
-  // (다음 페이지가 실패하면 찾기를 멈추고 첫 카드를 보여 줌)
-  const isSeekingCard = !!cardParam && foundIndex === -1 && hasNextPage && !isFetchNextPageError
+  // 목록 끝까지 확인하기 전에는 다른 카드를 보여 주지 않음
+  // (다음 페이지가 실패해도 주소의 카드 id를 그대로 두고, 다시 시도하면 이어서 찾음)
+  const isCardUnresolved = !!cardParam && foundIndex === -1 && !!hasNextPage
+  const isSeekingCard = isCardUnresolved && !isFetchNextPageError
   const index = foundIndex === -1 ? 0 : foundIndex
-  const card = isSeekingCard ? undefined : cards[index]
+  const card = isCardUnresolved ? undefined : cards[index]
 
   // 일부 값만 바꾸고 나머지는 유지 (replace: 카드를 넘길 때마다 방문 기록이 쌓이지 않게)
   // 이펙트에서도 쓰므로 ref로 최신 함수를 들고 있음
@@ -110,7 +112,7 @@ const StudyCardsPage = () => {
     }
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, cards.length, index, isSeekingCard, fetchNextPage])
 
-  // 보여 주는 카드를 주소에 기록함 (주소에 카드가 없거나, 끝까지 찾아도 없는 카드일 때)
+  // 보여 주는 카드를 주소에 기록함 (주소에 카드가 없거나, 목록 끝까지 확인했는데도 없는 카드일 때)
   // 그래야 첫 카드에서 노트로 갔다가 돌아와도, 그사이 순서가 바뀌었든 같은 카드가 보임
   const shownCardId = card?.cardId
   useEffect(() => {
@@ -219,6 +221,11 @@ const StudyCardsPage = () => {
       {(isPending || isSeekingCard) && <p className="text-sm text-muted-foreground">카드를 불러오는 중…</p>}
 
       {isError && cards.length === 0 && <ErrorRetry error={error} onRetry={() => void refetch()} />}
+
+      {/* 주소의 카드를 찾다가 다음 페이지가 실패함 → 다시 시도하면 이어서 찾음 */}
+      {isCardUnresolved && isFetchNextPageError && (
+        <ErrorRetry error={error} onRetry={() => void fetchNextPage()} />
+      )}
 
       {data && cards.length === 0 && (
         <p className="text-sm text-muted-foreground">
