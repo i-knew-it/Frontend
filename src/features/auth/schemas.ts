@@ -70,7 +70,28 @@ export const resetPasswordSchema = z
     path: ['newPasswordConfirm'],
   })
 
+// 마이페이지 닉네임 변경 (가입과 같은 규칙)
+export const nicknameSchema = z.object({ nickname })
+
+// 로그인한 상태의 비밀번호 변경. 새 비밀번호는 가입 때와 같은 규칙
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, '지금 쓰는 비밀번호를 입력해 주세요.'),
+    newPassword: password,
+    newPasswordConfirm: z.string().min(1, '비밀번호를 한 번 더 입력해 주세요.'),
+  })
+  .refine((data) => data.newPassword === data.newPasswordConfirm, {
+    message: '비밀번호가 일치하지 않아요.',
+    path: ['newPasswordConfirm'],
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: '지금과 다른 비밀번호를 입력해 주세요.',
+    path: ['newPassword'],
+  })
+
 export type LoginForm = z.infer<typeof loginSchema>
 export type SignupForm = z.infer<typeof signupSchema>
 export type ForgotPasswordForm = z.infer<typeof forgotPasswordSchema>
 export type ResetPasswordForm = z.infer<typeof resetPasswordSchema>
+export type NicknameForm = z.infer<typeof nicknameSchema>
+export type ChangePasswordForm = z.infer<typeof changePasswordSchema>

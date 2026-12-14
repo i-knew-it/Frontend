@@ -47,8 +47,8 @@ const HomePage = () => {
         스터디 카드
       </Link>
 
-      <Link to="/settings" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
-        설정
+      <Link to="/mypage" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
+        마이페이지
       </Link>
 
       {/* 임시: 로그인 흐름 테스트용 로그아웃 버튼 */}

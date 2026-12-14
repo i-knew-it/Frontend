@@ -15,10 +15,12 @@ export interface User {
   nickname: string
   // 온보딩 완료 여부. false면 온보딩 화면으로 보냄 (가입 직후는 항상 false)
   onboardingCompleted: boolean
-  // 아래 세 개는 GET /users/me 응답에만 있음
+  // 아래 네 개는 GET /users/me 응답에만 있음
   provider?: 'EMAIL' | 'GOOGLE' | 'KAKAO'
   timezone?: string
   streak?: Streak
+  // 프로필 이미지 주소 (1시간 동안만 열림). 이미지가 없으면 null
+  profileImageUrl?: string | null
 }
 
 // POST /auth/login, POST /auth/signup 응답
