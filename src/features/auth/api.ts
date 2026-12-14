@@ -121,7 +121,8 @@ export const logout = async (): Promise<void> => {
   const currentUserId = useAuthStore.getState().user?.id
   if (currentUserId !== undefined && currentUserId !== startUserId) return
   try {
-    await apiClient.post('/auth/logout')
+    // 제한 시간을 둠 (axios 기본값은 무한 대기라, 서버가 멈추면 로그아웃 버튼 잠금이 영원히 풀리지 않음)
+    await apiClient.post('/auth/logout', null, { timeout: 10_000 })
   } catch (e) {
     // 로그아웃이 실패하면 로그인은 유지되는데 토큰만 지워진 상태라, 이 기기로 알림이 오지 않음
     // 같은 사용자가 아직 로그인돼 있을 때만 토큰을 다시 등록해 둠 (비워진 상태에서는 인증 없이 요청이 나감)
