@@ -12,6 +12,7 @@ import SignUpPage from '@/features/auth/pages/SignUpPage'
 import OnboardingPage from '@/features/onboarding/pages/OnboardingPage'
 import HomePage from '@/features/home/pages/HomePage'
 import HistoryPage from '@/features/history/pages/HistoryPage'
+import StudyCardsPage from '@/features/card/pages/StudyCardsPage'
 import NotePage from '@/features/note/pages/NotePage'
 import NotificationSettingsPage from '@/features/notification/pages/NotificationSettingsPage'
 import DeleteAccountPage from '@/features/settings/pages/DeleteAccountPage'
@@ -38,6 +39,7 @@ const App = () => {
               <Route path="/home" element={<HomePage />} />
               <Route path="/question" element={<TodayQuestionPage />} />
               <Route path="/history" element={<HistoryPage />} />
+              <Route path="/cards" element={<StudyCardsPage />} />
               <Route path="/notes/:answerId" element={<NotePage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/study" element={<StudySettingsPage />} />
