@@ -6,6 +6,7 @@ import {
   createGroup,
   deleteGroup,
   getGroup,
+  getGroupAttendance,
   getMyGroups,
   getPublicGroups,
   isForbidden,
@@ -13,16 +14,21 @@ import {
   joinPublicGroup,
   kickMember,
   leaveGroup,
+  pokeMember,
   regenerateInviteCode,
   updateGroup,
 } from '@/features/group/api'
-import type { GroupCreateRequest, GroupDetail, GroupUpdateRequest } from '@/features/group/types'
+import type { GroupAttendance, GroupCreateRequest, GroupDetail, GroupUpdateRequest } from '@/features/group/types'
+import { getApiErrorCode } from '@/utils/apiError'
 
 // 모든 키 끝에 사용자 ID를 넣어, 다른 계정의 그룹이 섞이지 않게 함
 export const GROUPS_KEY = ['groups']
 const myGroupsKey = (userId: string | undefined) => [...GROUPS_KEY, 'mine', userId]
 const publicGroupsKey = (query: string, userId: string | undefined) => [...GROUPS_KEY, 'public', query, userId]
 const groupKey = (groupId: string, userId: string | undefined) => [...GROUPS_KEY, 'detail', groupId, userId]
+// 출석판: 그룹마다 따로 (계정 상관없이 한 그룹의 출석판을 한 번에 지우거나 다시 받을 때는 앞부분만 씀)
+const attendancePrefix = (groupId: string) => [...GROUPS_KEY, 'attendance', groupId]
+const attendanceKey = (groupId: string, userId: string | undefined) => [...attendancePrefix(groupId), userId]
 
 // 요청을 보낸 순간의 계정 (응답이 늦게 와도 그 계정의 캐시에만 반영)
 const currentUserId = () => useAuthStore.getState().user?.id
@@ -40,12 +46,15 @@ const applyGroupDetail = async (queryClient: QueryClient, userId: string | undef
   // 진행 중인 상세 조회가 늦게 끝나 바뀌기 전 내용으로 덮어쓰지 않게 먼저 취소함
   await queryClient.cancelQueries({ queryKey: key })
   queryClient.setQueryData(key, detail)
+  // 방장이 바뀌었을 수 있어서 출석판의 방장 표시도 다시 받음
+  void queryClient.invalidateQueries({ queryKey: attendancePrefix(detail.groupId) })
   void refreshGroupLists(queryClient)
 }
 
 // 그룹에서 빠졌을 때(나가기·삭제): 상세 캐시를 지우고 목록은 다시 받음
 const forgetGroup = (queryClient: QueryClient, userId: string | undefined, groupId: string) => {
   queryClient.removeQueries({ queryKey: groupKey(groupId, userId) })
+  queryClient.removeQueries({ queryKey: attendancePrefix(groupId) })
   void refreshGroupLists(queryClient)
 }
 
@@ -104,6 +113,56 @@ export const useGroup = (groupId: string) => {
     enabled: !!userId && !!groupId,
     // 403(없는 그룹, 볼 수 없는 그룹)은 다시 시도해도 같아서 바로 안내
     retry: (failureCount, error) => !isForbidden(error) && failureCount < 2,
+  })
+}
+
+// ── 출석판·콕 찌르기 ──
+
+// 오늘 출석판과 그룹 스트릭 (멤버일 때만 받음)
+export const useGroupAttendance = (groupId: string, enabled: boolean) => {
+  const userId = useAuthStore((state) => state.user?.id)
+  return useQuery({
+    queryKey: attendanceKey(groupId, userId),
+    queryFn: ({ signal }) => getGroupAttendance(groupId, signal),
+    enabled: enabled && !!userId && !!groupId,
+    retry: (failureCount, error) => !isForbidden(error) && failureCount < 2,
+  })
+}
+
+// 출석판에서 그 멤버를 "찔렀어요"로 표시
+const markPoked = (queryClient: QueryClient, key: unknown[], targetId: string) =>
+  queryClient.setQueryData<GroupAttendance>(
+    key,
+    (old) =>
+      old && {
+        ...old,
+        members: old.members.map((member) => (member.userId === targetId ? { ...member, pokedByMeToday: true } : member)),
+      },
+  )
+
+// 콕 찌르기: 성공하면 그 멤버를 "찔렀어요"로 바꿈
+// 409 ALREADY_POKED_TODAY(다른 그룹에서 이미 찌른 경우 등)도 찌른 상태로 맞추고,
+// POKE_TARGET_ALREADY_LEARNED면 그사이 공부를 마친 것이니 출석판을 다시 받음
+export const usePokeMember = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    onMutate: () => ({ userId: currentUserId() }),
+    mutationFn: ({ groupId, userId }: { groupId: string; userId: string }) => pokeMember(groupId, userId),
+    onSuccess: async (_data, { groupId, userId: targetId }, context) => {
+      const key = attendanceKey(groupId, context?.userId)
+      await queryClient.cancelQueries({ queryKey: key })
+      markPoked(queryClient, key, targetId)
+    },
+    onError: async (error, { groupId, userId: targetId }, context) => {
+      const key = attendanceKey(groupId, context?.userId)
+      const code = getApiErrorCode(error)
+      if (code === 'ALREADY_POKED_TODAY') {
+        await queryClient.cancelQueries({ queryKey: key })
+        markPoked(queryClient, key, targetId)
+      } else if (code === 'POKE_TARGET_ALREADY_LEARNED') {
+        void queryClient.invalidateQueries({ queryKey: key })
+      }
+    },
   })
 }
 
@@ -184,6 +243,7 @@ export const useKickMember = () => {
         }
       })
       void queryClient.invalidateQueries({ queryKey: key })
+      void queryClient.invalidateQueries({ queryKey: attendancePrefix(groupId) })
       void refreshGroupLists(queryClient)
     },
   })
