@@ -36,7 +36,9 @@ export const useGrass = () => {
 }
 
 // 바뀐 내 정보(응답)를 로그인 상태(authStore)와 내 정보 캐시에 함께 넣음
-// changes: 바꿀 값 (응답 전체, 또는 사진 삭제처럼 응답이 없을 때는 바뀐 값만)
+// changes: 이 작업이 바꾼 값만 넣음 (응답 전체를 넣지 않음)
+// 사진 변경과 닉네임 저장은 동시에 진행될 수 있어서, 응답 전체를 넣으면 늦게 온 응답이 다른 작업이 바꾼 값을 되돌림
+// (예: 사진 응답에 들어 있는 이전 닉네임이 방금 저장한 새 닉네임을 덮어씀)
 const applyMyChanges = async (queryClient: QueryClient, userId: string, changes: Partial<User>) => {
   // 이 계정의 내 정보 조회가 진행 중이면 먼저 취소 (늦게 끝나면 바꾸기 전 값으로 덮어씀)
   const myKey = [...ME_KEY, userId]
@@ -53,23 +55,24 @@ const applyMyChanges = async (queryClient: QueryClient, userId: string, changes:
   void queryClient.invalidateQueries({ queryKey: myKey })
 }
 
-// 닉네임 변경. 응답이 바뀐 뒤의 내 정보
+// 닉네임 변경. 응답은 바뀐 뒤의 내 정보 전체지만 닉네임만 반영함
 export const useUpdateNickname = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (nickname: string) => updateNickname(nickname),
-    onSuccess: (updated) => applyMyChanges(queryClient, updated.id, updated),
+    onSuccess: (updated) => applyMyChanges(queryClient, updated.id, { nickname: updated.nickname }),
   })
 }
 
-// 프로필 사진 바꾸기 (업로드 주소 받기 → 저장소에 올리기 → 저장). 응답이 바뀐 뒤의 내 정보
+// 프로필 사진 바꾸기 (업로드 주소 받기 → 저장소에 올리기 → 저장). 응답은 내 정보 전체지만 사진 주소만 반영함
 export const useUploadProfileImage = () => {
   const queryClient = useQueryClient()
 
   return useMutation({
     mutationFn: (file: File) => uploadProfileImage(file),
-    onSuccess: (updated) => applyMyChanges(queryClient, updated.id, updated),
+    onSuccess: (updated) =>
+      applyMyChanges(queryClient, updated.id, { profileImageUrl: updated.profileImageUrl ?? null }),
   })
 }
 

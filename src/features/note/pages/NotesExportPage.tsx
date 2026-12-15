@@ -85,8 +85,17 @@ const NotesExportPage = () => {
                   Q. {note.question}
                 </p>
               </div>
-              {/* 인쇄에는 가로 스크롤이 없어서, 긴 코드는 다음 줄로 넘겨 잘리지 않게 함 */}
-              <Markdown className="print:prose-pre:whitespace-pre-wrap print:prose-pre:break-words">
+              {/* 인쇄에는 가로 스크롤이 없어서, 넘치는 부분은 잘려 나감
+                  - 긴 코드: 다음 줄로 넘김
+                  - 넓은 표: 화면에서는 가로 스크롤 상자(block)지만, 인쇄할 때는 본문 폭에 맞춘 표로 되돌리고
+                    열 너비를 고르게 나눈 뒤(table-fixed) 셀 안 긴 글자도 줄바꿈 */}
+              <Markdown
+                className={[
+                  'print:prose-pre:whitespace-pre-wrap print:prose-pre:break-words',
+                  'print:prose-table:table print:prose-table:w-full print:prose-table:table-fixed print:prose-table:overflow-visible',
+                  'print:[&_td]:[overflow-wrap:anywhere] print:[&_th]:[overflow-wrap:anywhere]',
+                ].join(' ')}
+              >
                 {note.content}
               </Markdown>
             </article>
