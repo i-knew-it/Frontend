@@ -162,16 +162,15 @@ const GroupDetailPage = () => {
                 </Link>
               )}
               {data.inviteCode && <InviteCode code={data.inviteCode} />}
+              {/* 다시 받기가 실패하면 예전 출석판이 있어도 알려 주고 다시 시도할 수 있게 함 */}
+              {attendance.isError && <ErrorRetry error={attendance.error} onRetry={() => void attendance.refetch()} />}
               {attendance.data ? (
                 <AttendanceBoard attendance={attendance.data} myUserId={myUserId} />
               ) : (
                 <>
                   {/* 출석판을 받기 전이나 못 받았을 때는 멤버 목록만 */}
-                  {attendance.isPending && (
+                  {attendance.isPending && !attendance.isError && (
                     <div className="h-28 animate-pulse rounded-3xl bg-muted" aria-label="출석판 불러오는 중" />
-                  )}
-                  {attendance.isError && (
-                    <ErrorRetry error={attendance.error} onRetry={() => void attendance.refetch()} />
                   )}
                   <MemberList group={data} myUserId={myUserId} />
                 </>
