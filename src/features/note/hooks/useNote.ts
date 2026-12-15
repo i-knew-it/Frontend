@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth/authStore'
-import { getNote, regenerateNote } from '@/features/note/api'
+import { getExportedNotes, getNote, regenerateNote } from '@/features/note/api'
 
 // 만드는 중(PENDING)일 때 다시 확인하는 간격
 // 노트는 하루 한 번, 수십 초 안에 만들어지므로 몇 초마다 확인해도 요청이 많지 않음
@@ -50,4 +50,16 @@ export const useRegenerateNote = (answerId: string) => {
 
   // 화면에서는 인자 없이 부르고, 이 시점의 답변·사용자를 요청에 담아 보냄
   return { ...mutation, mutate: () => mutation.mutate({ answerId, userId }) }
+}
+
+// PDF로 저장할 완성된 노트 전체
+// 키를 노트 한 개(['notes', answerId, userId])와 다르게 둠 (노트 다시 받기에 함께 휩쓸리지 않게)
+export const useExportedNotes = () => {
+  const userId = useAuthStore((state) => state.user?.id)
+
+  return useQuery({
+    queryKey: ['notesExport', userId],
+    queryFn: ({ signal }) => getExportedNotes(signal),
+    enabled: !!userId,
+  })
 }

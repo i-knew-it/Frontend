@@ -22,8 +22,13 @@ const ProtectedRoute = () => {
   return (
     <>
       <Outlet />
-      {/* 온보딩 중에는 아직 질문할 게 없어서 띄우지 않음 */}
-      {!isOnboardingPage && <FloatingChat />}
+      {/* 온보딩 중에는 아직 질문할 게 없어서 띄우지 않음
+          노트를 PDF로 저장(인쇄)할 때는 떠 있는 채팅 버튼이 찍히지 않게 숨김 */}
+      {!isOnboardingPage && (
+        <div className="print:hidden">
+          <FloatingChat />
+        </div>
+      )}
       {/* 알림 권한이 이미 허용돼 있으면 접속할 때마다 푸시 토큰을 갱신 (온보딩 전에는 알림 설정을 쓸 수 없음) */}
       {!isOnboardingPage && <PushTokenRegistrar />}
     </>
