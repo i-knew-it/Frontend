@@ -165,14 +165,25 @@ export const useChangeGroupOwner = () => {
   })
 }
 
-// 내보내기는 응답이 없어서 상세를 다시 받음
+// 내보내기는 응답이 없어서, 캐시에서 그 멤버를 먼저 빼고 상세를 다시 받음
+// (다시 받기가 실패해도 내보내기는 이미 끝났으니 화면에는 빠진 상태로 둠)
 export const useKickMember = () => {
   const queryClient = useQueryClient()
   return useMutation({
     onMutate: () => ({ userId: currentUserId() }),
     mutationFn: ({ groupId, userId }: { groupId: string; userId: string }) => kickMember(groupId, userId),
-    onSuccess: async (_data, { groupId }, context) => {
-      await queryClient.invalidateQueries({ queryKey: groupKey(groupId, context?.userId) })
+    onSuccess: async (_data, { groupId, userId: kickedId }, context) => {
+      const key = groupKey(groupId, context?.userId)
+      await queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData<GroupDetail>(key, (old) => {
+        if (!old?.members?.some((member) => member.userId === kickedId)) return old
+        return {
+          ...old,
+          members: old.members.filter((member) => member.userId !== kickedId),
+          memberCount: old.memberCount - 1,
+        }
+      })
+      void queryClient.invalidateQueries({ queryKey: key })
       void refreshGroupLists(queryClient)
     },
   })
@@ -185,8 +196,11 @@ export const useRegenerateInviteCode = () => {
     mutationFn: (groupId: string) => regenerateInviteCode(groupId),
     onSuccess: async (inviteCode, groupId, context) => {
       const key = groupKey(groupId, context?.userId)
+      // 진행 중이던 조회가 옛 코드로 덮어쓰지 않게 취소하고 새 코드를 넣은 뒤,
+      // 취소된 조회에 있었을 다른 변경도 놓치지 않게 다시 받음
       await queryClient.cancelQueries({ queryKey: key })
       queryClient.setQueryData<GroupDetail>(key, (old) => old && { ...old, inviteCode })
+      void queryClient.invalidateQueries({ queryKey: key })
     },
   })
 }

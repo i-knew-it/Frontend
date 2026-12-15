@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { cn } from 'cn'
 import { useAuthStore } from '@/features/auth/authStore'
+import { isForbidden } from '@/features/group/api'
 import ConfirmAction from '@/features/group/components/ConfirmAction'
 import GroupMeta from '@/features/group/components/GroupMeta'
 import MemberAvatar from '@/features/group/components/MemberAvatar'
@@ -13,7 +14,6 @@ import { useGroup, useJoinPublicGroup, useLeaveGroup, useRunOnce } from '@/featu
 import type { GroupDetail } from '@/features/group/types'
 import { getApiErrorMessage } from '@/utils/apiError'
 
-const isForbidden = (error: unknown) => (error as { response?: { status?: number } }).response?.status === 403
 
 // 초대 코드와 복사 버튼 (복사가 막힌 브라우저에서는 코드를 직접 보고 적을 수 있게 안내)
 const InviteCode = ({ code }: { code: string }) => {
@@ -86,7 +86,9 @@ const GroupDetailPage = () => {
       navigate('/groups', { replace: true })
     })
 
-  const data = group.data
+  // 403이면 예전에 받아 둔 데이터가 남아 있어도 보여 주지 않음 (내보내진 뒤 등)
+  const forbidden = group.isError && isForbidden(group.error)
+  const data = forbidden ? undefined : group.data
   const isFull = !!data && data.memberCount >= data.maxMembers
 
   return (
@@ -96,7 +98,7 @@ const GroupDetailPage = () => {
       </Link>
 
       {group.isPending && <div className="h-40 animate-pulse rounded-3xl bg-muted" aria-label="불러오는 중" />}
-      {group.isError && !data && isForbidden(group.error) && (
+      {forbidden && (
         <div className="grid gap-3 rounded-3xl bg-muted p-5">
           <p className="text-sm">그룹을 볼 수 없어요. 없어졌거나, 참여하지 않은 비공개 그룹이에요.</p>
           <Link to="/groups" className={cn(buttonVariants({ variant: 'outline' }), 'w-fit')}>
@@ -104,7 +106,7 @@ const GroupDetailPage = () => {
           </Link>
         </div>
       )}
-      {group.isError && !data && !isForbidden(group.error) && (
+      {group.isError && !data && !forbidden && (
         <ErrorRetry error={group.error} onRetry={() => void group.refetch()} />
       )}
 

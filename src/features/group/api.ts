@@ -105,3 +105,7 @@ export const regenerateInviteCode = async (groupId: string): Promise<string> => 
 export const deleteGroup = async (groupId: string): Promise<void> => {
   await apiClient.delete(groupPath(groupId))
 }
+
+// 볼 권한이 없는 그룹인지 (없어졌거나, 비공개인데 멤버가 아니거나, 내보내진 경우)
+export const isForbidden = (error: unknown) =>
+  (error as { response?: { status?: number } } | null)?.response?.status === 403

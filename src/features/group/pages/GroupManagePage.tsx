@@ -5,9 +5,11 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import FormError from '@/components/common/FormError'
 import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Label } from '@/components/ui/label'
+import { cn } from 'cn'
 import FormField from '@/features/auth/components/FormField'
-import { GROUP_RULES } from '@/features/group/api'
+import { GROUP_RULES, isForbidden } from '@/features/group/api'
 import ConfirmAction from '@/features/group/components/ConfirmAction'
 import GroupFormFields, { textareaClass } from '@/features/group/components/GroupFormFields'
 import MemberAvatar from '@/features/group/components/MemberAvatar'
@@ -73,31 +75,34 @@ const EditGroupForm = ({ group, lock }: { group: GroupDetail; lock: RunOnce }) =
 
   return (
     <form className="grid gap-5" noValidate onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}>
-      <FormField
-        id="name"
-        label="그룹 이름"
-        maxLength={GROUP_RULES.nameMax}
-        description={`${GROUP_RULES.nameMin}~${GROUP_RULES.nameMax}자`}
-        error={errors.name?.message}
-        {...form.register('name')}
-      />
-      <div className="grid gap-2">
-        <Label htmlFor="notice">공지 (선택)</Label>
-        <textarea
-          id="notice"
-          rows={2}
-          className={textareaClass}
-          maxLength={GROUP_RULES.noticeMax}
-          placeholder="멤버에게 보일 한 줄 공지"
-          aria-invalid={errors.notice ? true : undefined}
-          aria-describedby="notice-message"
-          {...form.register('notice')}
+      {/* 저장하는 동안 입력을 잠금: 응답으로 폼을 새 기준값에 맞출 때 그사이 입력한 내용이 지워지지 않게 */}
+      <fieldset disabled={update.isPending} className="grid min-w-0 gap-5">
+        <FormField
+          id="name"
+          label="그룹 이름"
+          maxLength={GROUP_RULES.nameMax}
+          description={`${GROUP_RULES.nameMin}~${GROUP_RULES.nameMax}자`}
+          error={errors.name?.message}
+          {...form.register('name')}
         />
-        <p id="notice-message" className={errors.notice ? 'text-sm text-destructive' : 'text-xs text-muted-foreground'}>
-          {errors.notice?.message ?? `${GROUP_RULES.noticeMax}자 이하, 비우면 공지가 지워져요`}
-        </p>
-      </div>
-      <GroupFormFields form={form} />
+        <div className="grid gap-2">
+          <Label htmlFor="notice">공지 (선택)</Label>
+          <textarea
+            id="notice"
+            rows={2}
+            className={textareaClass}
+            maxLength={GROUP_RULES.noticeMax}
+            placeholder="멤버에게 보일 한 줄 공지"
+            aria-invalid={errors.notice ? true : undefined}
+            aria-describedby="notice-message"
+            {...form.register('notice')}
+          />
+          <p id="notice-message" className={errors.notice ? 'text-sm text-destructive' : 'text-xs text-muted-foreground'}>
+            {errors.notice?.message ?? `${GROUP_RULES.noticeMax}자 이하, 비우면 공지가 지워져요`}
+          </p>
+        </div>
+        <GroupFormFields form={form} />
+      </fieldset>
       <FormError message={update.error ? getApiErrorMessage(update.error) : null} />
       <p className="text-sm text-primary" aria-live="polite">
         {saved && !isDirty ? '저장했어요.' : ''}
@@ -123,7 +128,9 @@ const GroupManagePage = () => {
   // 어느 멤버에 대한 작업이 실패했는지 (그 멤버 줄 아래에만 오류를 보여 줌)
   const [memberError, setMemberError] = useState<{ userId: string; message: string } | null>(null)
 
-  const data = group.data
+  // 403이면 예전에 받아 둔 데이터가 남아 있어도 보여 주지 않음 (그룹이 지워졌거나 내보내진 뒤 등)
+  const forbidden = group.isError && isForbidden(group.error)
+  const data = forbidden ? undefined : group.data
   if (data && data.myRole !== 'OWNER') {
     // 방장이 아니면(방장을 넘긴 뒤 포함) 그룹 화면으로
     return <Navigate to={`/groups/${groupId}`} replace />
@@ -150,7 +157,15 @@ const GroupManagePage = () => {
       </header>
 
       {group.isPending && <div className="h-40 animate-pulse rounded-3xl bg-muted" aria-label="불러오는 중" />}
-      {group.isError && !data && <ErrorRetry error={group.error} onRetry={() => void group.refetch()} />}
+      {forbidden && (
+        <div className="grid gap-3 rounded-3xl bg-muted p-5">
+          <p className="text-sm">그룹을 볼 수 없어요. 없어졌거나, 더는 이 그룹의 멤버가 아니에요.</p>
+          <Link to="/groups" className={cn(buttonVariants({ variant: 'outline' }), 'w-fit')}>
+            그룹 목록으로
+          </Link>
+        </div>
+      )}
+      {group.isError && !data && !forbidden && <ErrorRetry error={group.error} onRetry={() => void group.refetch()} />}
 
       {data && (
         <>
