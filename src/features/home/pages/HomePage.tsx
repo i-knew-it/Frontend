@@ -36,6 +36,13 @@ const HomePage = () => {
         스터디 카드
       </Link>
 
+      <Link
+        to="/groups"
+        className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}
+      >
+        스터디 그룹
+      </Link>
+
       <Link to="/mypage" className="w-fit text-sm text-muted-foreground underline underline-offset-4">
         마이페이지
       </Link>
