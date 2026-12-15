@@ -69,6 +69,10 @@ const MyPage = () => {
       )}
 
       <nav aria-label="계정 메뉴" className="grid gap-3">
+        <Link to="/notes/export" className="grid gap-1 rounded-3xl border border-border p-5 hover:bg-muted">
+          <span className="font-medium">학습 노트 PDF로 저장</span>
+          <span className="text-sm text-muted-foreground">완성된 노트를 날짜순으로 모아 한 파일로 저장해요</span>
+        </Link>
         <Link to="/settings" className="grid gap-1 rounded-3xl border border-border p-5 hover:bg-muted">
           <span className="font-medium">설정</span>
           <span className="text-sm text-muted-foreground">학습 설정, 알림 설정, 회원 탈퇴</span>
@@ -80,6 +84,9 @@ const MyPage = () => {
             <span className="text-sm text-muted-foreground">바꾸면 다른 기기에서는 로그아웃돼요</span>
           </Link>
         )}
+        <Link to="/terms" className="w-fit px-1 text-sm text-muted-foreground underline-offset-4 hover:underline">
+          이용약관
+        </Link>
       </nav>
 
       <div className="grid gap-2">

@@ -1,5 +1,5 @@
 import { apiClient } from '@/api/client'
-import type { NoteResponse } from '@/features/note/types'
+import type { ExportedNote, NoteResponse } from '@/features/note/types'
 
 // 학습 노트 조회 (만드는 중이면 완성될 때까지 주기적으로 부름)
 // 학습을 처음 완료한 순간 서버가 노트를 만들기 시작함
@@ -15,4 +15,10 @@ export const getNote = async (answerId: string, signal?: AbortSignal): Promise<N
 export const regenerateNote = async (answerId: string): Promise<NoteResponse> => {
   const res = await apiClient.post<NoteResponse>(`/notes/${encodeURIComponent(answerId)}/regenerate`)
   return res.data
+}
+
+// 완성된 내 학습 노트 전체 (PDF로 저장하려고 한 화면에 그림). 없으면 빈 배열
+export const getExportedNotes = async (signal?: AbortSignal): Promise<ExportedNote[]> => {
+  const res = await apiClient.get<{ notes: ExportedNote[] }>('/notes/export', { signal })
+  return res.data.notes
 }

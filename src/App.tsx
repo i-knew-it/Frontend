@@ -15,6 +15,8 @@ import HistoryPage from '@/features/history/pages/HistoryPage'
 import StudyCardsPage from '@/features/card/pages/StudyCardsPage'
 import MyPage from '@/features/mypage/pages/MyPage'
 import ChangePasswordPage from '@/features/mypage/pages/ChangePasswordPage'
+import NotesExportPage from '@/features/note/pages/NotesExportPage'
+import TermsPage from '@/features/legal/pages/TermsPage'
 import NotePage from '@/features/note/pages/NotePage'
 import NotificationSettingsPage from '@/features/notification/pages/NotificationSettingsPage'
 import DeleteAccountPage from '@/features/settings/pages/DeleteAccountPage'
@@ -42,6 +44,7 @@ const App = () => {
               <Route path="/question" element={<TodayQuestionPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/cards" element={<StudyCardsPage />} />
+              <Route path="/notes/export" element={<NotesExportPage />} />
               <Route path="/notes/:answerId" element={<NotePage />} />
               <Route path="/mypage" element={<MyPage />} />
               <Route path="/mypage/password" element={<ChangePasswordPage />} />
@@ -59,6 +62,9 @@ const App = () => {
             {/* 비밀번호 찾기·재설정 화면 (메일 링크를 로그인한 상태로 열 수도 있고, 링크가 만료되면 찾기 화면으로 안내하므로 둘 다 막히면 안 됨) */}
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+            {/* 이용약관 (가입 전에도 볼 수 있어야 함) */}
+            <Route path="/terms" element={<TermsPage />} />
 
             {/* 그 외 주소는 /home으로 (로그인 안 했으면 다시 /login으로 감) */}
             <Route path="*" element={<Navigate to="/home" replace />} />
