@@ -23,6 +23,11 @@ import DeleteAccountPage from '@/features/settings/pages/DeleteAccountPage'
 import SettingsPage from '@/features/settings/pages/SettingsPage'
 import StudySettingsPage from '@/features/settings/pages/StudySettingsPage'
 import TodayQuestionPage from '@/features/question/pages/TodayQuestionPage'
+import GroupsPage from '@/features/group/pages/GroupsPage'
+import CreateGroupPage from '@/features/group/pages/CreateGroupPage'
+import JoinGroupPage from '@/features/group/pages/JoinGroupPage'
+import GroupDetailPage from '@/features/group/pages/GroupDetailPage'
+import GroupManagePage from '@/features/group/pages/GroupManagePage'
 
 const App = () => {
   return (
@@ -44,6 +49,12 @@ const App = () => {
               <Route path="/question" element={<TodayQuestionPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/cards" element={<StudyCardsPage />} />
+              {/* 스터디 그룹: new·join은 :groupId보다 먼저 (그룹 ID로 읽히지 않게) */}
+              <Route path="/groups" element={<GroupsPage />} />
+              <Route path="/groups/new" element={<CreateGroupPage />} />
+              <Route path="/groups/join" element={<JoinGroupPage />} />
+              <Route path="/groups/:groupId" element={<GroupDetailPage />} />
+              <Route path="/groups/:groupId/manage" element={<GroupManagePage />} />
               <Route path="/notes/export" element={<NotesExportPage />} />
               <Route path="/notes/:answerId" element={<NotePage />} />
               <Route path="/mypage" element={<MyPage />} />
