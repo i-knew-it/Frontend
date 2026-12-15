@@ -8,6 +8,7 @@ import {
   getGroup,
   getMyGroups,
   getPublicGroups,
+  isForbidden,
   joinByInviteCode,
   joinPublicGroup,
   kickMember,
@@ -102,8 +103,7 @@ export const useGroup = (groupId: string) => {
     queryFn: ({ signal }) => getGroup(groupId, signal),
     enabled: !!userId && !!groupId,
     // 403(없는 그룹, 볼 수 없는 그룹)은 다시 시도해도 같아서 바로 안내
-    retry: (failureCount, error) =>
-      (error as { response?: { status?: number } }).response?.status !== 403 && failureCount < 2,
+    retry: (failureCount, error) => !isForbidden(error) && failureCount < 2,
   })
 }
 

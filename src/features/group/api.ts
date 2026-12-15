@@ -1,3 +1,4 @@
+import axios from 'axios'
 import { apiClient } from '@/api/client'
 import type {
   GroupCreateRequest,
@@ -107,5 +108,4 @@ export const deleteGroup = async (groupId: string): Promise<void> => {
 }
 
 // 볼 권한이 없는 그룹인지 (없어졌거나, 비공개인데 멤버가 아니거나, 내보내진 경우)
-export const isForbidden = (error: unknown) =>
-  (error as { response?: { status?: number } } | null)?.response?.status === 403
+export const isForbidden = (error: unknown) => axios.isAxiosError(error) && error.response?.status === 403
