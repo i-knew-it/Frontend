@@ -42,6 +42,12 @@ const GroupsPage = () => {
         <Link to="/groups/join" className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full')}>
           초대 코드로 참여
         </Link>
+        <Link
+          to="/groups/rankings"
+          className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'col-span-2 w-full')}
+        >
+          <span aria-hidden="true">🏆</span> 그룹 순위 보기
+        </Link>
       </div>
 
       <section className="grid gap-3" aria-labelledby="my-groups-title">

@@ -28,6 +28,7 @@ import CreateGroupPage from '@/features/group/pages/CreateGroupPage'
 import JoinGroupPage from '@/features/group/pages/JoinGroupPage'
 import GroupDetailPage from '@/features/group/pages/GroupDetailPage'
 import GroupManagePage from '@/features/group/pages/GroupManagePage'
+import GroupRankingPage from '@/features/group/pages/GroupRankingPage'
 
 const App = () => {
   return (
@@ -53,6 +54,7 @@ const App = () => {
               <Route path="/groups" element={<GroupsPage />} />
               <Route path="/groups/new" element={<CreateGroupPage />} />
               <Route path="/groups/join" element={<JoinGroupPage />} />
+              <Route path="/groups/rankings" element={<GroupRankingPage />} />
               <Route path="/groups/:groupId" element={<GroupDetailPage />} />
               <Route path="/groups/:groupId/manage" element={<GroupManagePage />} />
               <Route path="/notes/export" element={<NotesExportPage />} />

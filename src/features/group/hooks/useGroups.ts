@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import { type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { type InfiniteData, type QueryClient, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useToday } from '@/features/question/hooks/useToday'
 import {
@@ -8,6 +8,8 @@ import {
   deleteGroup,
   getGroup,
   getGroupAttendance,
+  getGroupFeed,
+  getGroupRankings,
   getMyGroups,
   getPublicGroups,
   isForbidden,
@@ -17,9 +19,18 @@ import {
   leaveGroup,
   pokeMember,
   regenerateInviteCode,
+  setFeedReaction,
   updateGroup,
 } from '@/features/group/api'
-import type { GroupAttendance, GroupCreateRequest, GroupDetail, GroupUpdateRequest } from '@/features/group/types'
+import type {
+  FeedReaction,
+  GroupAttendance,
+  GroupCreateRequest,
+  GroupDetail,
+  GroupFeedPage,
+  GroupUpdateRequest,
+  RankingWeek,
+} from '@/features/group/types'
 import { getApiErrorCode } from '@/utils/apiError'
 
 // 모든 키 끝에 사용자 ID를 넣어, 다른 계정의 그룹이 섞이지 않게 함
@@ -37,6 +48,17 @@ const attendanceKey = (groupId: string, userId: string | undefined, today: strin
 ]
 // 출석판의 "오늘"은 서버가 한국 시간으로 정함
 const ATTENDANCE_TIME_ZONE = 'Asia/Seoul'
+// 활동 피드 (그룹마다, 계정마다)
+const feedPrefix = (groupId: string) => [...GROUPS_KEY, 'feed', groupId]
+const feedKey = (groupId: string, userId: string | undefined) => [...feedPrefix(groupId), userId]
+// 순위: 멤버·순위 참여 설정이 바뀌면 다시 받음. "이번 주"는 날짜가 바뀌면 달라져서 날짜도 넣음
+const RANKINGS_KEY = [...GROUPS_KEY, 'rankings']
+const rankingsKey = (week: RankingWeek, userId: string | undefined, today: string) => [
+  ...RANKINGS_KEY,
+  week,
+  userId,
+  today,
+]
 
 // 요청을 보낸 순간의 계정 (응답이 늦게 와도 그 계정의 캐시에만 반영)
 const currentUserId = () => useAuthStore.getState().user?.id
@@ -56,6 +78,8 @@ const applyGroupDetail = async (queryClient: QueryClient, userId: string | undef
   queryClient.setQueryData(key, detail)
   // 방장이 바뀌었을 수 있어서 출석판의 방장 표시도 다시 받음
   void queryClient.invalidateQueries({ queryKey: attendancePrefix(detail.groupId) })
+  // 멤버 수·순위 참여 설정이 바뀌었을 수 있음
+  void queryClient.invalidateQueries({ queryKey: RANKINGS_KEY })
   void refreshGroupLists(queryClient)
 }
 
@@ -63,6 +87,8 @@ const applyGroupDetail = async (queryClient: QueryClient, userId: string | undef
 const forgetGroup = (queryClient: QueryClient, userId: string | undefined, groupId: string) => {
   queryClient.removeQueries({ queryKey: groupKey(groupId, userId) })
   queryClient.removeQueries({ queryKey: attendancePrefix(groupId) })
+  queryClient.removeQueries({ queryKey: feedPrefix(groupId) })
+  void queryClient.invalidateQueries({ queryKey: RANKINGS_KEY })
   void refreshGroupLists(queryClient)
 }
 
@@ -182,6 +208,70 @@ export const usePokeMember = () => {
   })
 }
 
+// ── 활동 피드·응원 리액션 ──
+
+// 활동 피드 (멤버일 때만 받음, [더 보기]로 다음 페이지)
+export const useGroupFeed = (groupId: string, enabled: boolean) => {
+  const userId = useAuthStore((state) => state.user?.id)
+  return useInfiniteQuery({
+    queryKey: feedKey(groupId, userId),
+    queryFn: ({ pageParam, signal }) => getGroupFeed(groupId, pageParam, signal),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    enabled: enabled && !!userId && !!groupId,
+    retry: (failureCount, error) => !isForbidden(error) && failureCount < 2,
+  })
+}
+
+// 응원 리액션 켜기·끄기: 응답(그 소식의 리액션 상태)을 그 소식에만 넣음
+// 같은 소식의 리액션은 화면에서 한 번에 하나씩만 보내서, 늦게 온 응답이 새 상태를 덮어쓰지 않음
+export const useToggleReaction = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    onMutate: () => ({ userId: currentUserId() }),
+    mutationFn: ({ groupId, feedId, emoji, on }: { groupId: string; feedId: string; emoji: FeedReaction; on: boolean }) =>
+      setFeedReaction(groupId, feedId, emoji, on),
+    onSuccess: async (result, { groupId }, context) => {
+      const key = feedKey(groupId, context?.userId)
+      // 진행 중이던 피드 조회가 옛 리액션으로 덮어쓰지 않게 취소하고, 취소했다면 반영 뒤 다시 받음
+      const wasFetching = queryClient.isFetching({ queryKey: key }) > 0
+      await queryClient.cancelQueries({ queryKey: key })
+      queryClient.setQueryData<InfiniteData<GroupFeedPage>>(
+        key,
+        (old) =>
+          old && {
+            ...old,
+            pages: old.pages.map((page) => ({
+              ...page,
+              items: page.items.map((item) =>
+                item.feedId === result.feedId
+                  ? { ...item, reactions: result.reactions, myReactions: result.myReactions }
+                  : item,
+              ),
+            })),
+          },
+      )
+      if (wasFetching) void queryClient.invalidateQueries({ queryKey: key })
+    },
+    onError: (error, { groupId }) => {
+      // 그사이 지워진 소식(30일 지남)이거나 그룹에서 빠졌으면 피드를 다시 받음
+      if (isForbidden(error)) void queryClient.invalidateQueries({ queryKey: feedPrefix(groupId) })
+    },
+  })
+}
+
+// ── 그룹 간 주간 순위 ──
+
+export const useGroupRankings = (week: RankingWeek) => {
+  const userId = useAuthStore((state) => state.user?.id)
+  const today = useToday(ATTENDANCE_TIME_ZONE)
+  return useQuery({
+    queryKey: rankingsKey(week, userId, today),
+    queryFn: ({ signal }) => getGroupRankings(week, signal),
+    enabled: !!userId,
+  })
+}
+
 // ── 참여·나가기 ──
 
 export const useCreateGroup = () => {
@@ -260,6 +350,7 @@ export const useKickMember = () => {
       })
       void queryClient.invalidateQueries({ queryKey: key })
       void queryClient.invalidateQueries({ queryKey: attendancePrefix(groupId) })
+      void queryClient.invalidateQueries({ queryKey: RANKINGS_KEY })
       void refreshGroupLists(queryClient)
     },
   })

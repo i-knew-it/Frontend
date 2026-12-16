@@ -9,6 +9,7 @@ import { useAuthStore } from '@/features/auth/authStore'
 import { isForbidden } from '@/features/group/api'
 import AttendanceBoard from '@/features/group/components/AttendanceBoard'
 import ConfirmAction from '@/features/group/components/ConfirmAction'
+import GroupFeed from '@/features/group/components/GroupFeed'
 import GroupMeta from '@/features/group/components/GroupMeta'
 import MemberAvatar from '@/features/group/components/MemberAvatar'
 import {
@@ -175,6 +176,8 @@ const GroupDetailPage = () => {
                   <MemberList group={data} myUserId={myUserId} />
                 </>
               )}
+
+              <GroupFeed groupId={data.groupId} />
 
               <div className="grid gap-2">
                 <FormError message={leave.error ? getApiErrorMessage(leave.error) : null} />

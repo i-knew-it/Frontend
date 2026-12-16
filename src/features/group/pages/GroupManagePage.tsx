@@ -35,7 +35,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
   </section>
 )
 
-// 그룹 정보 수정 (이름·소개·공지·공개 여부·정원)
+// 그룹 정보 수정 (이름·소개·공지·공개 여부·정원·순위 참여)
 const EditGroupForm = ({ group, lock }: { group: GroupDetail; lock: RunOnce }) => {
   const update = useUpdateGroup()
   const [saved, setSaved] = useState(false)
@@ -47,6 +47,7 @@ const EditGroupForm = ({ group, lock }: { group: GroupDetail; lock: RunOnce }) =
       notice: group.notice ?? '',
       visibility: group.visibility,
       maxMembers: group.maxMembers,
+      rankingEnabled: group.rankingEnabled,
     },
   })
   const { errors, isDirty } = form.formState
@@ -68,6 +69,7 @@ const EditGroupForm = ({ group, lock }: { group: GroupDetail; lock: RunOnce }) =
         notice: updated.notice ?? '',
         visibility: updated.visibility,
         maxMembers: updated.maxMembers,
+        rankingEnabled: updated.rankingEnabled,
       })
       setSaved(true)
     })
@@ -102,6 +104,15 @@ const EditGroupForm = ({ group, lock }: { group: GroupDetail; lock: RunOnce }) =
           </p>
         </div>
         <GroupFormFields form={form} />
+        <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-4">
+          <input type="checkbox" className="mt-1 size-4 accent-primary" {...form.register('rankingEnabled')} />
+          <span className="grid gap-0.5">
+            <span className="text-sm font-medium">그룹 간 순위에 참여</span>
+            <span className="text-xs text-muted-foreground">
+              활동 중인 멤버가 3명 이상이면 주간 참여율로 다른 그룹과 순위를 겨뤄요. 끄면 순위에서 빠져요.
+            </span>
+          </span>
+        </label>
       </fieldset>
       <FormError message={update.error ? getApiErrorMessage(update.error) : null} />
       <p className="text-sm text-primary" aria-live="polite">

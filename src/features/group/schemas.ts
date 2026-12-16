@@ -27,6 +27,7 @@ export const groupUpdateSchema = z.object({
   visibility,
   maxMembers,
   notice: z.string().trim().max(R.noticeMax, `공지는 ${R.noticeMax}자 이하로 입력해 주세요.`),
+  rankingEnabled: z.boolean(),
 })
 
 // 초대 코드: 공백 빼고 대문자로 바꿔서 8자리
