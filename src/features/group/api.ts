@@ -4,9 +4,14 @@ import type {
   GroupCreateRequest,
   GroupAttendance,
   GroupDetail,
+  GroupFeedPage,
   GroupListResponse,
+  GroupRankings,
   GroupUpdateRequest,
+  FeedReaction,
   MyGroup,
+  RankingWeek,
+  ReactionResponse,
 } from '@/features/group/types'
 
 // 그룹 규칙 (백엔드 GroupService와 같게 맞춤)
@@ -91,6 +96,39 @@ export const getGroupAttendance = async (groupId: string, signal?: AbortSignal):
 // 상대가 알림을 꺼 뒀어도 성공(204)으로 와요
 export const pokeMember = async (groupId: string, userId: string): Promise<void> => {
   await apiClient.post(`${groupPath(groupId)}/members/${encodeURIComponent(userId)}/poke`)
+}
+
+// ── 활동 피드·응원 (멤버만) ──
+
+const FEED_PAGE_SIZE = 20
+
+// 활동 피드 (최신순, cursor는 이전 페이지의 nextCursor)
+export const getGroupFeed = async (groupId: string, cursor: string | undefined, signal?: AbortSignal): Promise<GroupFeedPage> => {
+  const res = await apiClient.get<GroupFeedPage>(`${groupPath(groupId)}/feed`, {
+    params: { cursor, limit: FEED_PAGE_SIZE },
+    signal,
+  })
+  return res.data
+}
+
+// 응원 리액션 켜기(PUT)·끄기(DELETE) → 그 소식의 리액션 상태
+// 이미 켜져(꺼져) 있어도 성공이라 같은 요청을 다시 보내도 결과가 같음
+export const setFeedReaction = async (
+  groupId: string,
+  feedId: string,
+  emoji: FeedReaction,
+  on: boolean,
+): Promise<ReactionResponse> => {
+  const url = `${groupPath(groupId)}/feed/${encodeURIComponent(feedId)}/reactions/${emoji}`
+  const res = on ? await apiClient.put<ReactionResponse>(url) : await apiClient.delete<ReactionResponse>(url)
+  return res.data
+}
+
+// ── 그룹 간 주간 순위 ──
+
+export const getGroupRankings = async (week: RankingWeek, signal?: AbortSignal): Promise<GroupRankings> => {
+  const res = await apiClient.get<GroupRankings>('/groups/rankings', { params: { week }, signal })
+  return res.data
 }
 
 // ── 방장만 ──
