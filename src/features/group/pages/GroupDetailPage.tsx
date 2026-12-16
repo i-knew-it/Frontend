@@ -7,10 +7,17 @@ import { buttonVariants } from '@/components/ui/button-variants'
 import { cn } from 'cn'
 import { useAuthStore } from '@/features/auth/authStore'
 import { isForbidden } from '@/features/group/api'
+import AttendanceBoard from '@/features/group/components/AttendanceBoard'
 import ConfirmAction from '@/features/group/components/ConfirmAction'
 import GroupMeta from '@/features/group/components/GroupMeta'
 import MemberAvatar from '@/features/group/components/MemberAvatar'
-import { useGroup, useJoinPublicGroup, useLeaveGroup, useRunOnce } from '@/features/group/hooks/useGroups'
+import {
+  useGroup,
+  useGroupAttendance,
+  useJoinPublicGroup,
+  useLeaveGroup,
+  useRunOnce,
+} from '@/features/group/hooks/useGroups'
 import type { GroupDetail } from '@/features/group/types'
 import { getApiErrorMessage } from '@/utils/apiError'
 
@@ -90,6 +97,8 @@ const GroupDetailPage = () => {
   const forbidden = group.isError && isForbidden(group.error)
   const data = forbidden ? undefined : group.data
   const isFull = !!data && data.memberCount >= data.maxMembers
+  // 출석판은 멤버만 볼 수 있어서 참여한 그룹일 때만 받음
+  const attendance = useGroupAttendance(groupId, !!data?.joined)
 
   return (
     <main className="grid gap-6 px-6 py-8">
@@ -153,7 +162,19 @@ const GroupDetailPage = () => {
                 </Link>
               )}
               {data.inviteCode && <InviteCode code={data.inviteCode} />}
-              <MemberList group={data} myUserId={myUserId} />
+              {/* 다시 받기가 실패하면 예전 출석판이 있어도 알려 주고 다시 시도할 수 있게 함 */}
+              {attendance.isError && <ErrorRetry error={attendance.error} onRetry={() => void attendance.refetch()} />}
+              {attendance.data ? (
+                <AttendanceBoard attendance={attendance.data} myUserId={myUserId} />
+              ) : (
+                <>
+                  {/* 출석판을 받기 전이나 못 받았을 때는 멤버 목록만 */}
+                  {attendance.isPending && !attendance.isError && (
+                    <div className="h-28 animate-pulse rounded-3xl bg-muted" aria-label="출석판 불러오는 중" />
+                  )}
+                  <MemberList group={data} myUserId={myUserId} />
+                </>
+              )}
 
               <div className="grid gap-2">
                 <FormError message={leave.error ? getApiErrorMessage(leave.error) : null} />

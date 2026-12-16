@@ -81,3 +81,37 @@ export interface GroupUpdateRequest {
   notice?: string
   rankingEnabled?: boolean
 }
+
+// ── 출석판 (GET /groups/{groupId}/attendance, 멤버만) ──
+
+// 그룹 스트릭: 멤버 절반 이상(올림)이 공부한 날이 며칠 연속인지
+// 오늘을 아직 못 채웠으면 어제까지 센 값
+export interface GroupStreak {
+  current: number
+  // 오늘 공부한 멤버 수 / 오늘 채워야 하는 수
+  todayLearned: number
+  todayRequired: number
+  todayAchieved: boolean
+}
+
+// 출석판 멤버 한 명
+export interface AttendanceMember {
+  userId: string
+  nickname: string
+  profileImageUrl: string | null
+  role: GroupRole
+  // 한국 시간 오늘 공부를 마쳤는지
+  learnedToday: boolean
+  // 개인 스트릭 (/users/me와 같은 값)
+  currentStreak: number
+  // 내가 오늘 이 멤버를 찔렀는지 (나 자신은 false)
+  pokedByMeToday: boolean
+}
+
+export interface GroupAttendance {
+  groupId: string
+  // 한국 시간 오늘 (YYYY-MM-DD)
+  today: string
+  groupStreak: GroupStreak
+  members: AttendanceMember[]
+}

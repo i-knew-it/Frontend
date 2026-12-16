@@ -2,6 +2,7 @@ import axios from 'axios'
 import { apiClient } from '@/api/client'
 import type {
   GroupCreateRequest,
+  GroupAttendance,
   GroupDetail,
   GroupListResponse,
   GroupUpdateRequest,
@@ -75,6 +76,21 @@ export const joinPublicGroup = async (groupId: string): Promise<GroupDetail> => 
 // 그룹 나가기 (방장이 나가면 가장 먼저 들어온 멤버가 방장, 아무도 없으면 그룹 삭제)
 export const leaveGroup = async (groupId: string): Promise<void> => {
   await apiClient.delete(`${groupPath(groupId)}/members/me`)
+}
+
+// ── 출석판 (멤버만) ──
+
+// 오늘 출석판과 그룹 스트릭 (멤버가 아니면 403)
+export const getGroupAttendance = async (groupId: string, signal?: AbortSignal): Promise<GroupAttendance> => {
+  const res = await apiClient.get<GroupAttendance>(`${groupPath(groupId)}/attendance`, { signal })
+  return res.data
+}
+
+// 콕 찌르기: 오늘 아직 공부하지 않은 멤버에게 푸시 알림 (같은 사람은 그룹이 달라도 하루 한 번)
+// 409 ALREADY_POKED_TODAY / POKE_TARGET_ALREADY_LEARNED
+// 상대가 알림을 꺼 뒀어도 성공(204)으로 와요
+export const pokeMember = async (groupId: string, userId: string): Promise<void> => {
+  await apiClient.post(`${groupPath(groupId)}/members/${encodeURIComponent(userId)}/poke`)
 }
 
 // ── 방장만 ──
