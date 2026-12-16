@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import { Button } from '@/components/ui/button'
 import { cn } from 'cn'
@@ -45,6 +45,16 @@ const timeAgo = (iso: string, now: number) => {
   const hours = Math.floor(minutes / 60)
   if (hours < 24) return `${hours}시간 전`
   return `${Math.floor(hours / 24)}일 전`
+}
+
+// 상대 시간의 기준이 되는 지금 시각. 화면을 켜 둔 채 두어도 1분마다 바뀜
+const useNow = () => {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60 * 1000)
+    return () => clearInterval(id)
+  }, [])
+  return now
 }
 
 interface FeedRowProps {
@@ -124,8 +134,7 @@ const GroupFeed = ({ groupId }: { groupId: string }) => {
   const [pendingIds, setPendingIds] = useState<string[]>([])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const items = feed.data?.pages.flatMap((page) => page.items) ?? []
-  // 시간 표시 기준 (다시 그릴 때마다 Date.now()를 부르지 않게 데이터를 받은 시각으로)
-  const now = feed.dataUpdatedAt || Date.now()
+  const now = useNow()
 
   const handleReact = async (feedId: string, emoji: FeedReaction, on: boolean) => {
     if (pendingRef.current.has(feedId)) return
