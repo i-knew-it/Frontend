@@ -66,7 +66,7 @@ const TodayQuestionPage = () => {
   return (
     <main className="flex min-h-svh flex-col">
       <header className="px-6 pt-6 pb-3">
-        <Link to="/home" className="w-fit text-sm text-muted-foreground">
+        <Link to="/home" className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground">
           ← 홈
         </Link>
       </header>

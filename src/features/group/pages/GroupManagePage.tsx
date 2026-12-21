@@ -161,7 +161,7 @@ const GroupManagePage = () => {
   return (
     <main className="grid gap-6 px-6 py-8">
       <header>
-        <Link to={`/groups/${groupId}`} className="w-fit text-sm text-muted-foreground">
+        <Link to={`/groups/${groupId}`} className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground">
           ← {data?.name ?? '그룹'}
         </Link>
         <h1 className="mt-4 text-2xl font-semibold">그룹 관리</h1>

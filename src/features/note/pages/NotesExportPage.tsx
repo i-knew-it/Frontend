@@ -33,7 +33,7 @@ const NotesExportPage = () => {
   return (
     <main className="grid gap-6 px-6 py-8 print:block print:p-0">
       <header className="grid gap-3 print:hidden">
-        <Link to="/mypage" className="w-fit text-sm text-muted-foreground">
+        <Link to="/mypage" className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground">
           ← 마이페이지
         </Link>
         <h1 className="text-2xl font-semibold">학습 노트 PDF로 저장</h1>
