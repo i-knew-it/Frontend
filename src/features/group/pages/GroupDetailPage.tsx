@@ -103,7 +103,7 @@ const GroupDetailPage = () => {
 
   return (
     <main className="grid gap-6 px-6 py-8">
-      <Link to="/groups" className="w-fit text-sm text-muted-foreground">
+      <Link to="/groups" className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground">
         ← 스터디 그룹
       </Link>
 
