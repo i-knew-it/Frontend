@@ -1,0 +1,41 @@
+# PR과 develop push마다 린트, 타입 검사, 빌드를 돌린다. 배포는 하지 않는다(배포는 Vercel이 맡는다).
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+
+# 같은 PR에 새 커밋이 올라오면 이전 실행을 취소한다. 브랜치 이름이 아니라 PR 번호로 묶어서,
+# 한 브랜치로 develop과 main에 각각 PR을 열어도 서로의 검사를 취소하지 않게 한다(백엔드 CI와 같은 규칙)
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24' # 로컬 개발과 같은 버전
+          cache: npm
+
+      # package-lock.json 그대로 설치한다. lock과 package.json이 어긋나면 여기서 실패한다
+      - name: 의존성 설치
+        run: npm ci
+
+      - name: 린트
+        run: npm run lint
+
+      # tsc -b(타입 검사) 후 vite build. 환경변수가 없어도 빌드는 된다(Firebase는 없으면 알림만 꺼진다)
+      - name: 타입 검사와 빌드
+        run: npm run build
