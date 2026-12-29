@@ -1,17 +1,15 @@
 import { useState } from 'react'
-import { Mic01Icon } from '@hugeicons/core-free-icons'
-import { HugeiconsIcon } from '@hugeicons/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { submitAnswer } from '@/features/answer/api'
 import { ANSWER_TEXTAREA_CLASS, MAX_ANSWER_LENGTH, MIN_ANSWER_LENGTH } from '@/features/answer/constants'
 import FormError from '@/components/common/FormError'
+import { SpeechInputButton, SpeechInputHint } from '@/components/common/SpeechInput'
 import Spinner from '@/components/common/Spinner'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/features/auth/authStore'
 import { TODAY_QUESTION_KEY } from '@/features/question/queryKeys'
 import type { TodayQuestion } from '@/features/question/types'
 import { useSpeechInput } from '@/hooks/useSpeechInput'
-import { cn } from '@/lib/utils'
 import { getApiErrorMessage } from '@/utils/apiError'
 
 interface AnswerFormProps {
@@ -107,27 +105,7 @@ const AnswerForm = ({ questionId, assignedDate, onSubmitted }: AnswerFormProps) 
           {answer.length}/{MAX_ANSWER_LENGTH}
         </p>
         <div className="flex items-center gap-2">
-          {speech.isSupported && (
-            <Button
-              type="button"
-              variant="outline"
-              size={speech.isActive ? 'lg' : 'icon-lg'}
-              disabled={isPending}
-              aria-label={speech.isActive ? undefined : '음성으로 입력'}
-              className={cn(speech.isActive && 'border-destructive/40 text-destructive hover:text-destructive')}
-              onClick={() => {
-                setMessage(null)
-                speech.toggle()
-              }}
-            >
-              <HugeiconsIcon
-                icon={Mic01Icon}
-                className={cn('size-5', speech.isListening && 'motion-safe:animate-pulse')}
-                aria-hidden="true"
-              />
-              {speech.isActive && '멈추기'}
-            </Button>
-          )}
+          <SpeechInputButton speech={speech} disabled={isPending} onClick={() => setMessage(null)} />
           <Button type="submit" size="lg" disabled={isPending}>
             {isPending ? (
               <>
@@ -140,13 +118,7 @@ const AnswerForm = ({ questionId, assignedDate, onSubmitted }: AnswerFormProps) 
           </Button>
         </div>
       </div>
-      {speech.isSupported && (
-        <p className="text-xs text-muted-foreground">
-          {speech.isListening
-            ? '듣고 있어요. 다 말하면 멈추기를 누르고, 틀린 글자는 고쳐서 보내 주세요.'
-            : '마이크로 말한 음성은 글자로 바꾸기 위해 브라우저 회사(구글, 애플 등)의 서버로 보내질 수 있어요.'}
-        </p>
-      )}
+      <SpeechInputHint speech={speech} />
     </form>
   )
 }

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import ChatBubble from '@/features/chat/components/ChatBubble'
+import ChatInputForm from '@/features/chat/components/ChatInputForm'
 import Spinner from '@/components/common/Spinner'
 import ErrorRetry from '@/components/common/ErrorRetry'
 import Markdown from '@/components/common/Markdown'
 import { Button } from '@/components/ui/button'
-import { CHAT_MESSAGE_LIMIT, CHAT_MESSAGE_MAX_LENGTH } from '@/features/chat/constants'
+import { CHAT_MESSAGE_LIMIT } from '@/features/chat/constants'
 import { useChat } from '@/features/chat/hooks/useChat'
 import { useChatContextStore } from '@/features/chat/chatContextStore'
 
@@ -34,11 +35,7 @@ const FloatingChat = () => {
   const limitReached = (!isFree && askedCount >= CHAT_MESSAGE_LIMIT) || !!error?.limitReached
   const remaining = Math.max(CHAT_MESSAGE_LIMIT - askedCount, 0)
   const input = draft.answerId === answerId ? draft.text : ''
-  const setInput = (update: string | ((current: string) => string)) =>
-    setDraft((old) => {
-      const current = old.answerId === answerId ? old.text : ''
-      return { answerId, text: typeof update === 'function' ? update(current) : update }
-    })
+  const setInput = (text: string) => setDraft({ answerId, text })
 
   // 열리면 입력창(없으면 닫기 버튼)으로 포커스, 닫히면 열었던 버튼으로 포커스를 돌려줌, Esc로 닫기
   useEffect(() => {
@@ -91,8 +88,7 @@ const FloatingChat = () => {
 
   const close = () => setOpen(false)
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
+  const handleSubmit = async () => {
     const content = input.trim()
     if (!content || isSending || limitReached) return
     setInput('')
@@ -223,47 +219,18 @@ const FloatingChat = () => {
               <div ref={bottomRef} />
             </div>
 
-            <form className="grid gap-2 px-6 pt-3 pb-6" onSubmit={(e) => void handleSubmit(e)}>
-                {/* 화면 낭독기용 진행 안내 (답이 한 글자씩 오는 동안 계속 읽지 않도록 이 문장만 알려 줌) */}
-                <p role="status" className="sr-only">
-                  {isSending ? 'AI가 답변을 쓰고 있어요.' : ''}
-                </p>
-                <label htmlFor="chat-input" className="sr-only">
-                  AI에게 물어볼 내용
-                </label>
-                <textarea
-                  id="chat-input"
-                  ref={textareaRef}
-                  value={input}
-                  rows={2}
-                  maxLength={CHAT_MESSAGE_MAX_LENGTH}
-                  disabled={limitReached}
-                  onChange={(e) => setInput(e.target.value)}
-                  placeholder={limitReached ? (isFree ? '오늘 채팅 횟수를 모두 사용했어요' : '최대 대화 횟수에 도달했어요') : '궁금한 점을 물어보세요.'}
-                  className="w-full resize-none rounded-2xl border border-input bg-input/30 px-4 py-3 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60 md:text-sm"
-                />
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground">
-                    {limitReached
-                      ? isFree
-                        ? '오늘 채팅 횟수를 모두 사용했어요'
-                        : '최대 대화 횟수에 도달했어요'
-                      : isFree
-                        ? '하루 30회까지 물어볼 수 있어요'
-                        : `남은 질문 ${remaining}회`}
-                  </p>
-                  <Button type="submit" size="lg" disabled={isSending || limitReached || needsCheck || input.trim().length === 0}>
-                    {isSending ? (
-                      <>
-                        <Spinner />
-                        답변 중…
-                      </>
-                    ) : (
-                      '보내기'
-                    )}
-                  </Button>
-                </div>
-            </form>
+            <ChatInputForm
+              key={answerId ?? 'free'}
+              textareaRef={textareaRef}
+              value={input}
+              onChange={setInput}
+              onSubmit={() => void handleSubmit()}
+              isSending={isSending}
+              needsCheck={needsCheck}
+              limitReached={limitReached}
+              isFree={isFree}
+              remaining={remaining}
+            />
           </section>
         </div>
       )}
