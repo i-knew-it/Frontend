@@ -111,10 +111,10 @@ const AnswerForm = ({ questionId, assignedDate, onSubmitted }: AnswerFormProps) 
             <Button
               type="button"
               variant="outline"
-              size={speech.isListening ? 'lg' : 'icon-lg'}
+              size={speech.isActive ? 'lg' : 'icon-lg'}
               disabled={isPending}
-              aria-label={speech.isListening ? undefined : '음성으로 입력'}
-              className={cn(speech.isListening && 'border-destructive/40 text-destructive hover:text-destructive')}
+              aria-label={speech.isActive ? undefined : '음성으로 입력'}
+              className={cn(speech.isActive && 'border-destructive/40 text-destructive hover:text-destructive')}
               onClick={() => {
                 setMessage(null)
                 speech.toggle()
@@ -125,7 +125,7 @@ const AnswerForm = ({ questionId, assignedDate, onSubmitted }: AnswerFormProps) 
                 className={cn('size-5', speech.isListening && 'motion-safe:animate-pulse')}
                 aria-hidden="true"
               />
-              {speech.isListening && '멈추기'}
+              {speech.isActive && '멈추기'}
             </Button>
           )}
           <Button type="submit" size="lg" disabled={isPending}>

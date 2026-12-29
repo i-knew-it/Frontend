@@ -22,13 +22,14 @@ interface SpeechRecognizer {
 type SpeechRecognizerConstructor = new () => SpeechRecognizer
 
 // Chrome·Edge·Safari는 webkit이 붙은 이름으로 제공하고, Firefox에는 없음
-const getRecognizerConstructor = () => {
-  const w = window as unknown as {
+declare global {
+  interface Window {
     SpeechRecognition?: SpeechRecognizerConstructor
     webkitSpeechRecognition?: SpeechRecognizerConstructor
   }
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
+
+const getRecognizerConstructor = () => window.SpeechRecognition ?? window.webkitSpeechRecognition
 
 const ERROR_MESSAGES: Record<string, string> = {
   'not-allowed': '마이크를 쓸 수 없어요. 브라우저 설정에서 이 사이트의 마이크 권한을 허용해 주세요.',
@@ -64,7 +65,8 @@ interface UseSpeechInputOptions {
 // 말한 내용을 입력칸에 적어 주는 훅 (답변 입력칸, 채팅 입력칸 등에서 같이 쓸 수 있음)
 export const useSpeechInput = ({ value, onChange, maxLength }: UseSpeechInputOptions) => {
   const recognizerRef = useRef<SpeechRecognizer | null>(null)
-  const [isListening, setIsListening] = useState(false)
+  // starting: 버튼을 눌렀지만 권한 허용 등을 기다리는 중 / listening: 실제로 듣는 중
+  const [status, setStatus] = useState<'idle' | 'starting' | 'listening'>('idle')
   const [error, setError] = useState<string | null>(null)
 
   // 바로 끊음. 뒤늦게 도착한 결과가 입력칸을 덮어쓰지 않도록 연결도 함께 뗌
@@ -85,7 +87,7 @@ export const useSpeechInput = ({ value, onChange, maxLength }: UseSpeechInputOpt
   // 직접 입력하거나 제출할 때처럼, 듣기를 그만두고 안내 문구도 지울 때 씀
   const cancel = () => {
     disconnect()
-    setIsListening(false)
+    setStatus('idle')
     setError(null)
   }
 
@@ -109,15 +111,15 @@ export const useSpeechInput = ({ value, onChange, maxLength }: UseSpeechInputOpt
     const prefix = value === '' || /\s$/.test(value) ? value : `${value} `
 
     // 권한을 허용하고 실제로 듣기 시작한 뒤에 "듣고 있어요"를 보여 줌
-    recognizer.onstart = () => setIsListening(true)
+    recognizer.onstart = () => setStatus('listening')
     recognizer.onresult = (event) => {
       const transcript = joinTranscripts(event.results)
-      if (!transcript) return
-      const next = prefix + transcript
+      // 잘못 들은 말을 브라우저가 취소하면 빈 결과가 옴 → 말하기 전 내용으로 되돌림
+      const next = transcript ? prefix + transcript : value
       onChange(next.slice(0, maxLength))
       if (next.length >= maxLength) {
         disconnect()
-        setIsListening(false)
+        setStatus('idle')
         setError(fullMessage)
       }
     }
@@ -128,14 +130,16 @@ export const useSpeechInput = ({ value, onChange, maxLength }: UseSpeechInputOpt
     // 멈춤 버튼, 오랜 침묵, 오류 모두 마지막에 여기로 옴
     recognizer.onend = () => {
       recognizerRef.current = null
-      setIsListening(false)
+      setStatus('idle')
     }
 
     recognizerRef.current = recognizer
+    setStatus('starting')
     try {
       recognizer.start()
     } catch {
       disconnect()
+      setStatus('idle')
       setError(DEFAULT_ERROR_MESSAGE)
     }
   }
@@ -146,5 +150,13 @@ export const useSpeechInput = ({ value, onChange, maxLength }: UseSpeechInputOpt
     else start()
   }
 
-  return { isSupported: !!getRecognizerConstructor(), isListening, error, toggle, cancel }
+  return {
+    isSupported: !!getRecognizerConstructor(),
+    // 다시 누르면 멈추는 상태 (기다리는 중 포함). 버튼 모양과 이름은 이 값으로 정함
+    isActive: status !== 'idle',
+    isListening: status === 'listening',
+    error,
+    toggle,
+    cancel,
+  }
 }
