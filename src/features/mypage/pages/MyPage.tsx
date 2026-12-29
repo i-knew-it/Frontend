@@ -31,7 +31,7 @@ const MyPage = () => {
   return (
     <main className="grid gap-6 px-6 py-8">
       <header>
-        <Link to="/home" className="w-fit text-sm text-muted-foreground">
+        <Link to="/home" className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground">
           ← 홈
         </Link>
         <h1 className="mt-4 text-2xl font-semibold">마이페이지</h1>

@@ -83,7 +83,7 @@ const StudySettingsPage = () => {
   return (
     <main className="grid gap-6 px-6 py-8">
       <header>
-        <Link to="/settings" className="w-fit text-sm text-muted-foreground">
+        <Link to="/settings" className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground">
           ← 설정
         </Link>
         <h1 className="mt-4 text-2xl font-semibold">학습 설정</h1>

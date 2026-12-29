@@ -28,7 +28,7 @@ const JoinGroupPage = () => {
   return (
     <main className="grid gap-6 px-6 py-8">
       <header>
-        <Link to="/groups" className="w-fit text-sm text-muted-foreground">
+        <Link to="/groups" className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground">
           ← 스터디 그룹
         </Link>
         <h1 className="mt-4 text-2xl font-semibold">초대 코드로 참여</h1>

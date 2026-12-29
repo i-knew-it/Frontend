@@ -36,7 +36,7 @@ const NotePage = () => {
             (주소를 직접 열어 이전 화면이 없으면 홈으로) */}
         <button
           type="button"
-          className="w-fit text-sm text-muted-foreground"
+          className="-m-3 inline-block w-fit p-3 text-sm text-muted-foreground"
           onClick={() => (location.key === 'default' ? navigate('/home') : navigate(-1))}
         >
           ← 뒤로
